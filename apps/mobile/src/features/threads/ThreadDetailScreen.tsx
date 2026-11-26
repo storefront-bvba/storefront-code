@@ -159,6 +159,7 @@ import { editPendingThreadMessage } from "../../state/edit-pending-thread-messag
 import { environmentCatalog } from "../../connection/catalog";
 import { useThreadDevicePreviewCount } from "../../state/device";
 import { ThreadBrowserFloat } from "../browser/ThreadBrowserFloat";
+import { ThreadUsageIndicator } from "./ThreadUsageIndicator";
 import { previewEnvironment, useThreadServerBrowserTabCount } from "../../state/preview";
 import { useHtmlRenderTheme } from "./HtmlRenderWebView";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
@@ -1645,6 +1646,14 @@ function ThreadDetailBody(
         <View className="flex-1" />
       )}
 
+      {showContent && !props.draftMode ? (
+        <ThreadUsageIndicator
+          serverConfig={props.serverConfig}
+          modelSelection={props.selectedThread.modelSelection}
+          top={navigationHeaderHeight + 8}
+          onOpen={showUsageLimits}
+        />
+      ) : null}
       {showContent ? (
         <ThreadBrowserFloat
           key={selectedThreadKey}

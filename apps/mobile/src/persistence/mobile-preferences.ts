@@ -185,6 +185,8 @@ export interface Preferences {
   /** Thread list card layout, stored like the web client's `sidebarRowLayout`. */
   readonly threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
   readonly usageLimitDisplay?: UsageLimitDisplay;
+  /** Unset means on: threads show their tightest usage limit in the corner. */
+  readonly threadUsageIndicatorEnabled?: boolean;
   readonly workingShelfEnabled?: boolean;
   /** The kind of question the Workflows tab's Needs you list was last narrowed to. */
   readonly workflowQuestionKind?: string;
@@ -286,6 +288,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     toolCallVisibility?: ToolCallVisibility;
     threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
     usageLimitDisplay?: UsageLimitDisplay;
+    threadUsageIndicatorEnabled?: boolean;
     workingShelfEnabled?: boolean;
     workflowQuestionKind?: string;
     useLastProjectForNewThreads?: boolean;
@@ -454,6 +457,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (isUsageLimitDisplay(parsed.usageLimitDisplay)) {
     preferences.usageLimitDisplay = parsed.usageLimitDisplay;
+  }
+  if (typeof parsed.threadUsageIndicatorEnabled === "boolean") {
+    preferences.threadUsageIndicatorEnabled = parsed.threadUsageIndicatorEnabled;
   }
   if (typeof parsed.workingShelfEnabled === "boolean") {
     preferences.workingShelfEnabled = parsed.workingShelfEnabled;
