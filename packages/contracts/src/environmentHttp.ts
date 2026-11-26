@@ -97,6 +97,7 @@ import {
   RelayEnvironmentMintResponse,
   RelayLinkProofRequest,
 } from "./relay.ts";
+import { makeStorefrontPushHttpApi } from "./storefrontPush.ts";
 
 const OptionalBearerHeaders = Schema.Struct({
   authorization: Schema.optionalKey(Schema.String),
@@ -1122,4 +1123,12 @@ export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentVoiceHttpApi)
   .add(EnvironmentConnectHttpApi)
   .add(EnvironmentWebhooksHttpApi)
-  .add(EnvironmentPeerLinkHttpApi) {}
+  .add(EnvironmentPeerLinkHttpApi)
+  .add(
+    makeStorefrontPushHttpApi({
+      auth: EnvironmentAuthenticatedAuth,
+      requestInvalid: EnvironmentRequestInvalidError,
+      scopeRequired: EnvironmentScopeRequiredError,
+      internal: EnvironmentInternalError,
+    }),
+  ) {}
