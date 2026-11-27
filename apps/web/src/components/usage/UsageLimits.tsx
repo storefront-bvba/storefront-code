@@ -176,9 +176,8 @@ function WindowBar({
             ) : null}
             {resetsAt ? (
               <span className="text-muted-foreground">
-                {resetsIn
-                  ? gt`Resets ${{ resetsAt }} · ${{ resetsIn }}`
-                  : gt`Resets ${{ resetsAt }}`}
+                {/* Storefront Code (fork): resetsIn is a clock time now, the same moment again. */}
+                {gt`Resets ${{ resetsAt }}`}
               </span>
             ) : null}
           </div>
