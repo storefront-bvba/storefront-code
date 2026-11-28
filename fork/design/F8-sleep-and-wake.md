@@ -109,6 +109,12 @@ Design of 2026-11-27 (base upstream v0.1.12), approved by Wouter on 2026-11-27. 
   - State survives a restart (`/data/state.json`).
 - Hosts in the config: the Omarchy PC (wired `enp8s0`, magic packet); the MacBook (Wi-Fi, no
   wake until a sleep proxy, and no environment yet: it gets one later).
+  - _2026-11-28:_ a magic packet over Wi-Fi to the MacBook's private Wi-Fi address woke it from
+    sleep (sent from the Omarchy PC to `192.168.0.255` and to its LAN address, port 9). macOS has
+    "Wake for network access" on with the power adapter (`womp 1`) and off on battery. Not tested
+    yet: after hours of sleep (standby), and whether the private address stays put (set it to
+    "Fixed" for the home network). If both hold, the relay can wake the MacBook on its adapter
+    without a sleep proxy.
 
 ## App (fork, `apps/mobile/src/storefront/power/`)
 
