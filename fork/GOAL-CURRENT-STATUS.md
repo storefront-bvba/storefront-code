@@ -641,7 +641,7 @@ leaves the host.
 - **First TestFlight upload: build `202611261129` on 2026-11-26** (base v0.1.12 + fork patches,
   commit `3aa379cbe`). Follow processing with `node fork/scripts/asc.mjs builds`. The export warns
   about missing dSYMs for prebuilt frameworks; harmless (we have no crash reporting).
-- The build Mac is reached over the LAN (`192.168.0.153`) when Tailscale is slow to connect.
+- The build Mac is reached over the LAN (`192.168.0.153`, reserved in UniFi since 2026-11-28 for its fixed private Wi-Fi address `0e:3e:eb:4f:b6:f5`) when Tailscale is slow to connect or the Mac sleeps: `ssh -o HostName=192.168.0.153 macbook`.
 - **Storefront Code paired with the Omarchy host on 2026-11-26** over Tailscale Serve:
   `https://omarchy.taila38105.ts.net` proxies to `127.0.0.1:3773` (tailnet only). The host keeps
   "Local network" off (`T3CODE_LAN=false`), so the LAN never sees plain HTTP. Pair a device with
