@@ -10,7 +10,7 @@ import {
   limitPercentWithTimeText,
   limitWindowSummary,
   limitWindowTimeText,
-  poolMeter,
+  poolTimeline,
   shownPercent,
   resetTimeText,
   threadLimitWindows,
@@ -55,84 +55,93 @@ const account = (
 const sessionPool = (accounts: readonly LimitAccount[]) =>
   collectLimitPools(accounts, now)[0]!.windows.find((window) => window.kind === "session")!;
 
-describe("poolMeter", () => {
-  it("fills one meter with each account's share of what is left", () => {
-    const pool = sessionPool([
-      account("max", "Max", [session]),
-      account("pro", "Pro", [{ ...session, usedPercent: 90 }]),
-    ]);
-    const meter = poolMeter(pool, now);
-    const fill = meter.pieces.reduce((sum, piece) => sum + piece.width, 0);
+describe("poolTimeline", () => {
+  const weeklyPool = (accounts: readonly LimitAccount[]) =>
+    collectLimitPools(accounts, now)[0]!.windows.find((window) => window.kind === "weekly")!;
+  const at = (iso: string) => ({ ...weekly, resetsAt: iso });
 
-    expect(meter.pieces.map(({ member, index }) => [member.account.key, index])).toEqual([
-      ["max", 1],
-      ["pro", 2],
-    ]);
-    // A Max plan holds five times a Pro plan's session allowance.
-    expect(meter.pieces[0]!.width).toBeCloseTo(50);
-    expect(meter.pieces[1]!.start).toBeCloseTo(50);
-    expect(meter.pieces[1]!.width).toBeCloseTo(10 / 6);
-    expect(Math.round(fill)).toBe(pool.remainingPercent);
-  });
-
-  it("places what the resets restore after the fill, within the meter", () => {
-    const meter = poolMeter(
-      sessionPool([
-        account("max", "Max", [session]),
-        account("pro", "Pro", [{ ...session, usedPercent: 90 }]),
-      ]),
-      now,
-    );
-    const fill = meter.pieces.reduce((sum, piece) => sum + piece.width, 0);
-
-    expect(meter.refills.map((refill) => refill.member.account.key)).toEqual(["max", "pro"]);
-    expect(meter.refills[0]!.start).toBeCloseTo(fill);
-    expect(meter.refills[0]!.width).toBeCloseTo(40 * (5 / 6));
-    expect(meter.refills[1]!.start + meter.refills[1]!.width).toBeCloseTo(100);
-  });
-
-  it("restores nothing for a window without a reset time", () => {
-    const meter = poolMeter(
-      sessionPool([account("a", undefined, [{ ...session, resetsAt: undefined }])]),
-      now,
-    );
-
-    expect(meter.refills).toEqual([]);
-    expect(meter.paceMark).toBeNull();
-  });
-
-  it("marks even pace as the share-weighted time left of every account", () => {
-    const meter = poolMeter(
-      sessionPool([
-        account("a", undefined, [session]),
-        account("b", undefined, [{ ...session, resetsAt: "2026-09-03T16:00:00.000Z" }]),
+  it("orders the bar by reset and fills each account's room with what it used", () => {
+    const timeline = poolTimeline(
+      weeklyPool([
+        account("late", undefined, [{ ...at("2026-09-09T12:00:00.000Z"), usedPercent: 3 }]),
+        account("soon", undefined, [{ ...at("2026-09-05T16:00:00.000Z"), usedPercent: 100 }]),
+        account("mid", undefined, [{ ...at("2026-09-08T19:00:00.000Z"), usedPercent: 97 }]),
       ]),
       now,
     );
 
-    // Two hours of five left for one account and four of five for the other.
-    expect(meter.paceMark).toBeCloseTo((40 + 80) / 2);
+    expect(timeline.accounts.map((entry) => entry.member.account.key)).toEqual([
+      "soon",
+      "mid",
+      "late",
+    ]);
+    expect(timeline.accounts.map((entry) => Math.round(entry.used * 100) / 100)).toEqual([
+      33.33, 32.33, 1,
+    ]);
+    expect(timeline.accounts.map((entry) => entry.full)).toEqual([true, false, false]);
+    expect(timeline.edges.map(Math.round)).toEqual([0, 33, 67, 100]);
+    expect(timeline.usedPercent).toBe(67);
+    // Two days and four hours of a seven-day window.
+    expect(timeline.accounts[0]!.resetX).toBeCloseTo(52 / 168);
+    // Right after the first reset, that account's third of the pool is free again.
+    expect(timeline.afterNextReset).toEqual({
+      at: Date.parse("2026-09-05T16:00:00.000Z"),
+      usedPercent: 34,
+    });
   });
 
-  it("keeps column numbers when an account does not report the window", () => {
-    const accounts = [
-      account("a", undefined, [session, weekly]),
-      account("b", undefined, [{ ...session, usedPercent: 0 }]),
-      account("c", undefined, [weekly]),
-    ];
-    const pool = collectLimitPools(accounts, now)[0]!;
-    const week = pool.windows.find((window) => window.kind === "weekly")!;
-    const meter = poolMeter(week, now);
+  it("raises the account the hub sends new sessions to", () => {
+    const timeline = poolTimeline(
+      weeklyPool([
+        { ...account("a", undefined, [weekly]), newSessions: true },
+        account("b", undefined, [weekly]),
+      ]),
+      now,
+    );
 
-    expect(week.columns.map((column) => column.account.key)).toEqual(
-      pool.accounts.map((entry) => entry.key),
-    );
-    expect(meter.pieces.map(({ member, index }) => [member.account.key, index])).toEqual(
-      week.columns.flatMap((column, position) =>
-        column.window ? [[column.account.key, position + 1]] : [],
-      ),
-    );
-    expect(meter.pieces.reduce((sum, piece) => sum + piece.width, 0)).toBeCloseTo(90);
+    expect(timeline.accounts.map((entry) => entry.newSessions)).toEqual([true, false]);
+  });
+
+  it("keeps an account's color when the reset order changes", () => {
+    const colors = (soonFirst: boolean) =>
+      Object.fromEntries(
+        poolTimeline(
+          weeklyPool([
+            account("a", undefined, [at(soonFirst ? "2026-09-04T12:00:00.000Z" : weekly.resetsAt)]),
+            account("b", undefined, [at(soonFirst ? weekly.resetsAt : "2026-09-04T12:00:00.000Z")]),
+          ]),
+          now,
+        ).accounts.map((entry) => [entry.member.account.key, entry.series]),
+      );
+
+    expect(colors(true)).toEqual(colors(false));
+  });
+
+  it("splits a week into local days and a session into hours", () => {
+    const week = poolTimeline(weeklyPool([account("a", undefined, [weekly])]), now);
+    const hours = poolTimeline(sessionPool([account("a", undefined, [session])]), now);
+
+    expect(week.unit).toBe("day");
+    expect(week.bands.length).toBeGreaterThanOrEqual(7);
+    expect(week.bands.length).toBeLessThanOrEqual(8);
+    expect(week.bands[0]).toMatchObject({ from: 0, first: true, at: now });
+    expect(week.bands[week.bands.length - 1]!.to).toBe(1);
+    expect(hours.unit).toBe("hour");
+    expect(hours.bands.length).toBeLessThanOrEqual(6);
+  });
+
+  it("warns when the first account resets within a day with a tenth or more unused", () => {
+    const pool = (used: number) =>
+      weeklyPool([
+        account("a", undefined, [{ ...at("2026-09-04T06:00:00.000Z"), usedPercent: used }]),
+        account("b", undefined, [weekly]),
+      ]);
+
+    expect(poolTimeline(pool(80), now).expiring?.leftPercent).toBe(20);
+    expect(poolTimeline(pool(95), now).expiring).toBeNull();
+    expect(
+      poolTimeline(sessionPool([account("a", undefined, [session])]), now).expiring,
+    ).toBeNull();
   });
 });
 
@@ -157,22 +166,6 @@ describe("usage limit display", () => {
     expect(
       limitWindowSummary({ label: "Session", remaining: 40, timeLeft, resetsIn }, display),
     ).toBe(expected);
-  });
-
-  it("fills the meter with what each account used", () => {
-    const pool = sessionPool([
-      account("max", "Max", [session]),
-      account("pro", "Pro", [{ ...session, usedPercent: 90 }]),
-    ]);
-    const meter = poolMeter(pool, now, "used");
-    const [max, pro] = meter.pieces;
-
-    expect(max!.width).toBeCloseTo(40 * (5 / 6));
-    expect(pro!.start).toBeCloseTo(max!.width);
-    expect(pro!.width).toBeCloseTo(15);
-    expect(Math.round(max!.width + pro!.width)).toBe(100 - pool.remainingPercent);
-    expect(meter.refills).toEqual([]);
-    expect(meter.paceMark).toBeCloseTo(100 - poolMeter(pool, now).paceMark!);
   });
 });
 

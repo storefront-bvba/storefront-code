@@ -15,7 +15,6 @@ import {
   collectLimitPools,
   collectProviderUsageLimits,
   displayLimitWindows,
-  elapsedShare,
   hubRoutes,
   instanceHubs,
   type LimitPoolMember,
@@ -145,65 +144,234 @@ export function limitWindowSummary(
       );
 }
 
-/** One account's part of a pooled meter, in percent of the whole meter. */
-export interface PoolMeterPiece {
+/**
+ * Account colors of the pool timeline, light and dark steps of one categorical palette (the
+ * Expiring First status page's), checked all-pairs on the card backgrounds.
+ */
+export const POOL_SERIES_COLORS = {
+  light: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"],
+  dark: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181"],
+} as const;
+
+/** Dark ink that reads on every series color in both themes. */
+export const POOL_SERIES_INK = "#10151c";
+
+export interface PoolTimelineAccount {
   readonly member: LimitPoolMember;
-  /** The account's column number, shared with its legend row and its column in other windows. */
-  readonly index: number;
-  readonly start: number;
-  readonly width: number;
+  /** Index into `POOL_SERIES_COLORS`, stable per account name rather than per reset order. */
+  readonly series: number;
+  readonly share: number;
+  readonly usedPercent: number;
+  /** Used up: hatched in the bar. */
+  readonly full: boolean;
+  /** The hub sends new sessions here: raised out of the bar. */
+  readonly newSessions: boolean;
+  readonly resetAt: number | null;
+  /** Where the reset sits on the timeline, 0 (now) to 1 (end of the span); null without a reset. */
+  readonly resetX: number | null;
+  /** The account's use in the bar and its room left in the track, in percent of the whole pool. */
+  readonly used: number;
+  readonly free: number;
 }
 
-export interface PoolMeter {
-  readonly pieces: readonly PoolMeterPiece[];
-  /** What each account's next reset gives back, placed after the fill. */
-  readonly refills: readonly PoolMeterPiece[];
-  /** Where the fill would stand if every account had spent at even pace. */
-  readonly paceMark: number | null;
+export interface PoolTimelineBand {
+  readonly from: number;
+  readonly to: number;
+  /** A moment inside the band to name it by; the first band starts now. */
+  readonly at: number;
+  readonly first: boolean;
+}
+
+export interface PoolTimeline {
+  /** Soonest reset first, the order of the bar's blocks. */
+  readonly accounts: readonly PoolTimelineAccount[];
+  readonly usedPercent: number;
+  /** The pool right after its next reset, if nothing more is used until then. */
+  readonly afterNextReset: { readonly at: number; readonly usedPercent: number } | null;
+  /** The edges between the accounts' rooms, 0 to 100. */
+  readonly edges: readonly number[];
+  readonly span: number;
+  readonly unit: "hour" | "day" | "week";
+  readonly bands: readonly PoolTimelineBand[];
+  /** The first account resets within a day with a tenth or more of its quota still unused. */
+  readonly expiring: { readonly account: PoolTimelineAccount; readonly leftPercent: number } | null;
+}
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+const WEEK_MS = 7 * DAY_MS;
+const SPAN_BY_KIND: Record<LimitPoolWindow["kind"], number> = {
+  session: 5 * HOUR_MS,
+  weekly: WEEK_MS,
+  monthly: 31 * DAY_MS,
+  other: WEEK_MS,
+};
+const MAX_BANDS = 8;
+const EXPIRING_LEFT_PERCENT = 10;
+
+function timelineSpan(window: LimitPoolWindow): number {
+  const durations = window.members.flatMap(({ window: reported }) =>
+    reported.windowDurationMins ? [reported.windowDurationMins * MINUTE_MS] : [],
+  );
+  return durations.length > 0 ? Math.max(...durations) : SPAN_BY_KIND[window.kind];
+}
+
+/** Local band edges from now to now + span: whole hours, midnights or Mondays, at most eight bands. */
+function timelineBands(now: number, span: number) {
+  const steps = [
+    { unit: "hour", hours: 1 },
+    { unit: "hour", hours: 2 },
+    { unit: "hour", hours: 3 },
+    { unit: "hour", hours: 6 },
+    { unit: "hour", hours: 12 },
+    { unit: "day", hours: 24 },
+    { unit: "week", hours: 168 },
+  ] as const;
+  const step =
+    steps.find(({ hours }) => span / (hours * HOUR_MS) <= MAX_BANDS) ?? steps[steps.length - 1]!;
+  // @effect-diagnostics-next-line globalDate:off -- band edges are local midnights and hours, which only a Date steps through across DST.
+  const edge = new Date(now);
+  if (step.unit === "hour") {
+    edge.setMinutes(0, 0, 0);
+    edge.setHours(Math.floor(edge.getHours() / step.hours) * step.hours);
+  } else {
+    edge.setHours(0, 0, 0, 0);
+    if (step.unit === "week") edge.setDate(edge.getDate() - ((edge.getDay() + 6) % 7));
+  }
+  const advance = () => {
+    if (step.unit === "hour") edge.setHours(edge.getHours() + step.hours);
+    else edge.setDate(edge.getDate() + (step.unit === "week" ? 7 : 1));
+  };
+  const xs = [0];
+  for (advance(); edge.getTime() < now + span; advance()) {
+    xs.push((edge.getTime() - now) / span);
+  }
+  xs.push(1);
+  const bands = xs.slice(0, -1).map((from, index) => ({
+    from,
+    to: xs[index + 1]!,
+    // An hour in, so a daylight-saving shift cannot name the band after the day before.
+    at: index === 0 ? now : now + from * span + HOUR_MS,
+    first: index === 0,
+  }));
+  return { unit: step.unit, bands };
+}
+
+const accountName = (member: LimitPoolMember) =>
+  (member.account.email ?? member.account.displayName ?? member.account.key).toLowerCase();
+
+/**
+ * Lays a pool window out as the Expiring First meter: a timeline from now to the end of the
+ * window, with each account's next reset on it, above one bar where each account fills its share
+ * of the pool with what it has used, soonest reset first. Always reads as used.
+ */
+export function poolTimeline(window: LimitPoolWindow, now: number): PoolTimeline {
+  const span = timelineSpan(window);
+  const share = (member: LimitPoolMember) => window.shares.get(member.account.key) ?? 0;
+  const series = new Map(
+    [...window.members]
+      .sort((left, right) => accountName(left).localeCompare(accountName(right)))
+      .map((member, index) => [member, index % POOL_SERIES_COLORS.light.length]),
+  );
+  const resetOf = (member: LimitPoolMember) => {
+    const at = resetsAtMillis(member.window);
+    return at !== null && at > now ? at : null;
+  };
+  const accounts = [...window.members]
+    .sort(
+      (left, right) =>
+        (resetOf(left) ?? Number.POSITIVE_INFINITY) -
+          (resetOf(right) ?? Number.POSITIVE_INFINITY) ||
+        accountName(left).localeCompare(accountName(right)),
+    )
+    .map((member): PoolTimelineAccount => {
+      const usedPercent = clampPercent(member.window.usedPercent);
+      const resetAt = resetOf(member);
+      return {
+        member,
+        series: series.get(member) ?? 0,
+        share: share(member),
+        usedPercent,
+        full: usedPercent >= 100,
+        newSessions: member.account.newSessions === true,
+        resetAt,
+        resetX: resetAt === null ? null : Math.min(1, (resetAt - now) / span),
+        used: usedPercent * share(member),
+        free: (100 - usedPercent) * share(member),
+      };
+    });
+  const edges = [0];
+  for (const account of accounts) edges.push(edges[edges.length - 1]! + account.share * 100);
+  if (accounts.length > 0) edges[edges.length - 1] = 100;
+  const next = nextPoolReset(window, now);
+  const first = accounts.find((account) => account.resetAt !== null);
+  const leftPercent = first ? 100 - first.usedPercent : 0;
+  return {
+    accounts,
+    usedPercent: window.usedPercent,
+    afterNextReset: next ? { at: next.at, usedPercent: 100 - next.remainingPercent } : null,
+    edges,
+    span,
+    ...timelineBands(now, span),
+    // A five-hour window always resets within a day, so only longer windows warn.
+    expiring:
+      first &&
+      span >= 2 * DAY_MS &&
+      first.resetAt! - now < DAY_MS &&
+      leftPercent >= EXPIRING_LEFT_PERCENT
+        ? { account: first, leftPercent }
+        : null,
+  };
+}
+
+/** A band on the timeline: "Mon 30" for a day, "14:00" for an hour, "30 Nov" for a week. */
+export function timelineBandLabel(
+  band: PoolTimelineBand,
+  unit: PoolTimeline["unit"],
+  locale?: string,
+): string {
+  const format: Intl.DateTimeFormatOptions =
+    unit === "hour"
+      ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }
+      : unit === "day"
+        ? { weekday: "short", day: "numeric" }
+        : { day: "numeric", month: "short" };
+  return new Intl.DateTimeFormat(locale, format).format(band.at);
 }
 
 /**
- * Lays a pool window out as one meter: each account adds what it has left (or has used) times its
- * share of the pool's capacity, so the fill ends at the pool's percentage.
+ * Time until a reset, as the timeline counts it: "2d 4h", "5h 20m", "12m". Storefront Code (fork):
+ * Wouter wants the Expiring First countdown here (2026-11-29), unlike the clock times elsewhere.
  */
-export function poolMeter(
-  window: LimitPoolWindow,
-  now: number,
-  display: UsageLimitDisplay = "remaining",
-): PoolMeter {
-  const withReset = new Set(window.resets.map((reset) => reset.member));
-  const share = (member: LimitPoolMember) => window.shares.get(member.account.key) ?? 0;
-  const pieces: PoolMeterPiece[] = [];
-  let end = 0;
-  window.columns.forEach((column, position) => {
-    if (!column.window) return;
-    const member = column as LimitPoolMember;
-    const left = 100 - clampPercent(member.window.usedPercent);
-    const width = share(member) * shownPercent(left, display);
-    pieces.push({ member, index: position + 1, start: end, width });
-    end += width;
-  });
-  const refills: PoolMeterPiece[] = [];
-  // Read as used, a reset gives back nearly all of the fill, so hatching it would only add noise.
-  for (const piece of display === "used" ? [] : pieces) {
-    const { member } = piece;
-    if (!withReset.has(member)) continue;
-    const used = clampPercent(member.window.usedPercent);
-    const width = share(member) * Math.min(used, clampPercent(member.refillPercent));
-    if (width <= 0) continue;
-    refills.push({ ...piece, start: end, width });
-    end += width;
+export function countdownText(ms: number, resolve: MFunctionType = mFallback): string {
+  const minutes = Math.max(0, Math.round(ms / MINUTE_MS));
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  if (days > 0) {
+    return hours % 24
+      ? resolve(msg("{days}d {hours}h", { days, hours: hours % 24 }))
+      : resolve(msg("{days}d", { days }));
   }
-  const elapsed = pieces.map((piece) => elapsedShare(piece.member.window, now));
-  const paceMark = elapsed.every((value) => value !== null)
-    ? pieces.reduce((sum, piece, index) => sum + share(piece.member) * (1 - elapsed[index]!), 0) *
-      100
-    : null;
-  return {
-    pieces,
-    refills,
-    paceMark: pieces.length > 0 && paceMark !== null ? shownPercent(paceMark, display) : null,
-  };
+  if (hours > 0) {
+    return minutes % 60
+      ? resolve(msg("{hours}h {minutes}m", { hours, minutes: minutes % 60 }))
+      : resolve(msg("{hours}h", { hours }));
+  }
+  return resolve(msg("{minutes}m", { minutes }));
+}
+
+/** The far end of the timeline: "+7d", "+5h". */
+export function timelineSpanText(span: number, resolve: MFunctionType = mFallback): string {
+  return span < 2 * DAY_MS
+    ? resolve(msg("+{hours}h", { hours: Math.round(span / HOUR_MS) }))
+    : resolve(msg("+{days}d", { days: Math.round(span / DAY_MS) }));
+}
+
+/** "anna@example" for "anna@example.com": what tells accounts apart where room is short. */
+export function compactAccountName(name: string): string {
+  const at = name.indexOf("@");
+  return at < 0 ? name : `${name.slice(0, at)}@${name.slice(at + 1).split(".")[0]}`;
 }
 
 export type ThreadLimits =
@@ -282,8 +450,6 @@ export interface ThreadLimitWindow {
   /** The next reset and what is left right after it; null when the window reports none. */
   readonly nextReset: { readonly at: number; readonly remainingPercent: number } | null;
 }
-
-const MINUTE_MS = 60_000;
 
 const resetsAtMillis = (window: ServerProviderUsageWindow) => {
   const at = window.resetsAt === undefined ? Number.NaN : Date.parse(window.resetsAt);

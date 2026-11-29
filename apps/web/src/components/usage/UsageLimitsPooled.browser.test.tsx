@@ -94,18 +94,13 @@ describe("UsageLimitsPooled next refill", () => {
     await using screen = await render(
       <UsageLimitsPooled presentations={presentations} now={Date.parse("2026-10-25T17:30:00Z")} />,
     );
-    await expect.element(screen.getByText("↻ +30%", { exact: true })).toBeVisible();
-    // Storefront Code (fork): the refill reads as its local clock time, not a countdown.
-    const clock = new Intl.DateTimeFormat(undefined, {
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    }).format(Date.parse("2026-10-25T18:00:00Z"));
-    await expect.element(screen.getByText(`↻ +30% at ${clock}`)).toBeVisible();
+    // Storefront Code (fork): the next reset shows as the pool used right after it, and when.
+    await expect.element(screen.getByText("10%", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("in 30m", { exact: true })).toBeVisible();
 
     await screen.rerender(
       <UsageLimitsPooled presentations={presentations} now={Date.parse("2026-10-25T18:00:00Z")} />,
     );
-    await expect.element(screen.getByText(/^↻ \+\d+%$/)).not.toBeInTheDocument();
+    await expect.element(screen.getByText(/^in \d/)).not.toBeInTheDocument();
   });
 });
