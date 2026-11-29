@@ -129,6 +129,17 @@ patch, a PR, a sync, a decision, a finding.
       lines, newest in view (`LiveVoiceTranscriptBlock`, one mount in `ThreadComposer.tsx`, a
       `showsTranscript` prop on `ComposerDictationStatus`). Web already shows about five lines.
       Issue comments and scheduled task prompts keep the two-line row. F2.
+  46. `fork:` the Usage page draws each pooled limit as the Expiring First status page does
+      (2026-11-29): a timeline from now to the end of the window with every account's reset on it,
+      above one bar where each account fills its share with what it used, soonest reset first, plus
+      the pool right after its next reset ("33% in 2d 4h") and a "Per account" list. Upright on
+      narrow screens. Geometry in `poolTimeline` (`packages/shared/src/usageLimitsDisplay.ts`,
+      replaces `poolMeter`); web `apps/web/src/components/storefrontUsage/PoolTimelineCard.tsx`,
+      mobile `apps/mobile/src/storefront/usage/PoolTimelineCard.tsx`, each mounted in its
+      `UsageLimitsPooled.tsx`. The account the hub sends new sessions to stands out of the bar
+      (`newSessions` on `UsageLimitSourceAccount`, read from t3hub's `new_sessions` in
+      `cliproxyApi.ts`; cpa-plugin-expiring-first v1.11.0 sends it in active mode, on o1 since
+      2026-11-29 14:28). Server `.158` and TestFlight `202611291327`. N1, N2.
 - **Run the guards** after every rebase: `node fork/scripts/check-telemetry.mjs` and
   `node fork/scripts/check-push-port.mjs` (upstream changed relay code that F5 copied). The Linux build runs
   it on the source, runs `fork/scripts/check-build.sh`, and checks its own archive with
@@ -238,8 +249,8 @@ upstream would take it.
 | F6  | Own Apple account, TestFlight                           | Done: own TestFlight builds; latest 202611261732 ("Code", icon B, our names)                                                                                          | Fork: `storefront-identity.ts`, `fork/scripts/`                                                                       | S    | No                                         |
 | F7  | Full end-to-end encryption                              | Decided: nothing to build                                                                                                                                             | Follows from F5 and push design                                                                                       | –    | –                                          |
 | F8  | Sleep when done, stay awake, wake through a relay on o1 | Relay on o1 since 2026-11-27 10:41; host .123 live since 12:13 (heartbeat every 20 s), quiet-computer rule (patch 30); app in TestFlight 1040, not checked yet        | Fork: host sleep service and app toggle; relay on o1 with a REST API sending Wake-on-LAN                              | L    | No (own infrastructure)                    |
-| N1  | One combined usage meter for pooled accounts            | Done; meter checked by Wouter on the iPhone (2026-11-27); full account names instead of initials in patch 24 (next TestFlight)                                        | Fork                                                                                                                  | S–M  | No                                         |
-| N2  | Toggle % used / % remaining                             | Done in fork; setting was hard to find, so patch 24 puts "% left / % used" beside the meters (next TestFlight); new strings not in the catalogs yet                   | Fork; design follows Ideas #32499 and #30076                                                                          | S–M  | Possible once a maintainer agrees (#32499) |
+| N1  | One combined usage meter for pooled accounts            | Done; since 2026-11-29 the Expiring First meter with a timeline of the resets (patch 46: server `.158` waits for idle, TestFlight `202611291327`)                     | Fork                                                                                                                  | S–M  | No                                         |
+| N2  | Toggle % used / % remaining                             | Done in fork; the Usage page meter always reads as used since patch 46, so the switch beside it is gone again; it still sets the thread pill and the limits panel     | Fork; design follows Ideas #32499 and #30076                                                                          | S–M  | Possible once a maintainer agrees (#32499) |
 | N3  | Remote API for ERP / ticket system                      | Exists via `/mcp`; config gaps                                                                                                                                        | Config, maybe a small patch                                                                                           | S    | –                                          |
 
 ## Machines
@@ -334,6 +345,9 @@ What the Omarchy host needs outside the repository; how to install it is in
   --lan`) and pair through its Tailscale address; this PC's firewall blocks the LAN address.
 - A deep link given to the development client at a cold start is handed to the app again on every
   activation. Restart the simulator after such a test, or it skews later tests.
+- CocoaPods over SSH fails with "Unicode Normalization not appropriate for ASCII-8BIT" unless
+  `LANG=en_US.UTF-8` is set. A dev server on this PC also works: `ssh -R <port>:127.0.0.1:<port>
+  macbook` makes it `http://127.0.0.1:<port>` for the simulator (used 2026-11-29).
 
 ### F1: telemetry
 
@@ -666,6 +680,13 @@ leaves the host.
 
 ### N1: one combined usage meter
 
+- _2026-11-29:_ replaced by the Expiring First design (patch 46, Wouter: "integraal vervangen").
+  The text below describes the first meter; its even-pace mark and refill hatching are gone. A
+  hatched block now means an account is used up. Wouter chose the countdown ("2d 4h") on this
+  timeline, unlike the clock times elsewhere, and a meter that always reads as used. The
+  status page's sheen over the account for new sessions is left out (no endless animations); it
+  is raised with a shadow instead.
+
 - Done on 2026-11-26 (branch `storefront-usage-display`, commit `fork: pooled usage limits draw one
   combined meter`). Usage → Limits draws one meter per pooled window on web and mobile
   (`UsageLimitsPooled.tsx` in both apps). Each account fills its share of the pool's capacity times
@@ -681,6 +702,10 @@ leaves the host.
 - Checked on web through Vitest browser screenshots; mobile not seen on a device.
 
 ### N2: % used / % remaining
+
+- _2026-11-29:_ the Usage page's pooled meter always reads as used (patch 46), so the "% left /
+  % used" switch beside it (patch 24) is removed again; Settings → Appearance keeps the setting
+  for the thread pill, the limits panel and the HTTP quota lines.
 
 - Done on 2026-11-26 (branch `storefront-usage-display`, commit `fork: usage limits read as % left
   or % used`). One setting, "% left" (default, unchanged) or "% used", as Ideas #32499 and #30076
@@ -733,6 +758,7 @@ need.
 
 | Date       | Upstream tag | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ---------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-11-29 | v0.1.12      | Built `0.1.12-storefront.158` (patch 46: the Expiring First usage meter; gate, web boot, smoke test and artifact check passed). Switch started at 14:34, waiting until idle. TestFlight build `202611291327` uploaded. On o1, cpa-plugin-expiring-first v1.11.0 (reloaded without a CLIProxyAPI restart) and its t3hub now mark the account taking new sessions.                                                                                             |
 | 2026-11-29 | v0.1.12      | `0.1.12-storefront.149` live: the switch went through at 05:42 once idle (backup `2026-11-29-0541-before-0.1.12-storefront.149`, 528 threads before and after, telemetry opt-out in env). After the reboot at 08:44 the sleep watcher and the "Storefront Code" delay lock are up.                                                                                                                                                                           |
 | 2026-11-28 | v0.1.12      | Built `0.1.12-storefront.149` (patches 40-45: also accurate Live Activities and sleep announcements; every check passed). Switch started at 14:15, waiting until idle. TestFlight build `202611281307` (patches 44-45: the asleep card, the taller dictation block) uploaded at 14:30.                                                                                                                                                                       |
 | 2026-11-28 | v0.1.12      | Built `0.1.12-storefront.144` (patches 40-42: upstream check, cleanup log, host vocabulary; gate, web boot, smoke test and artifact check passed; `.138` stopped at the typecheck gate). Its switch (started 13:12, still waiting) was stopped at 13:45 before it installed anything: `.149` replaces it. `service.env` gained `STOREFRONT_CLEANUP_LOG` and `STOREFRONT_DEEPGRAM_KEYTERMS_FILE` (copy in `~/.t3/backups/service.env-2026-11-28-before-138`). |
