@@ -82,6 +82,8 @@ export const UsageLimitSourceAccount = Schema.Struct({
   workspaceId: Schema.optional(TrimmedNonEmptyString),
   /** The models the hub routes to this account. */
   models: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
+  /** Storefront Code (fork): the hub sends new sessions to this account (t3hub's `new_sessions`). */
+  newSessions: Schema.optional(Schema.Boolean),
   usageLimits: ServerProviderUsageLimits,
 });
 export type UsageLimitSourceAccount = typeof UsageLimitSourceAccount.Type;

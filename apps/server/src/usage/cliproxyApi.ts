@@ -36,8 +36,10 @@ const AuthFile = Schema.Struct({
   provider: Schema.String,
   email: Schema.optional(Schema.String),
   disabled: Schema.optional(Schema.Boolean),
-  // Storefront Code (fork): t3hub names a Claude account's plan; CLIProxyAPI itself does not.
+  // Storefront Code (fork): t3hub names a Claude account's plan and the account taking new
+  // sessions; CLIProxyAPI itself does neither.
   plan: Schema.optional(Schema.String),
+  new_sessions: Schema.optional(Schema.Boolean),
   id_token: Schema.optional(
     Schema.Struct({
       chatgpt_account_id: Schema.optional(Schema.String),
@@ -398,6 +400,7 @@ const HUB_PROVIDERS = new Map<string, HubProvider>([
           plan: account.plan?.trim()
             ? `Claude ${account.plan.trim()} Subscription`
             : "Claude Subscription",
+          ...(account.new_sessions ? { newSessions: true } : {}),
           usageLimits: claudeUsageResponseToLimits({
             checkedAt,
             response: { rate_limits_available: true, rate_limits: rateLimits },

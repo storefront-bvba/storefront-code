@@ -56,6 +56,7 @@ function fixture(
       disabled?: boolean;
       project_id?: string;
       plan?: string;
+      new_sessions?: boolean;
       id_token?: { chatgpt_account_id: string; plan_type?: string; chatgpt_plan_type?: string };
     }>;
     upstream?: (request: RequestBody) => { status: number; body: unknown };
@@ -482,6 +483,23 @@ describe("CLIProxyAPI built-in management API", () => {
         "Claude Ultra Subscription",
         "Claude Subscription",
       ]);
+    }),
+  );
+
+  it.effect("marks the Claude account the hub sends new sessions to", () =>
+    Effect.gen(function* () {
+      const test = fixture({
+        accounts: [
+          { ...accounts[0]!, provider: "claude" },
+          { ...accounts[1]!, provider: "claude", new_sessions: true },
+        ],
+        upstream: () => ({
+          status: 200,
+          body: { seven_day: { utilization: 50, resets_at: "2099-01-01T00:00:00Z" } },
+        }),
+      });
+      const result = yield* (yield* test.api).readAccounts(config);
+      expect(result.map((account) => account.newSessions)).toEqual([undefined, true]);
     }),
   );
 

@@ -307,6 +307,8 @@ export interface LimitAccount {
   readonly displayName: string | null;
   readonly email: string | undefined;
   readonly plan: string | undefined;
+  /** Storefront Code (fork): the hub sends new sessions to this account. */
+  readonly newSessions?: boolean;
   readonly accentColor: string | undefined;
   readonly environments: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
@@ -398,6 +400,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
           ? null
           : displayName,
       plan: planSources.get(key)?.plan ?? previous.plan ?? next.plan,
+      ...(next.newSessions ? { newSessions: true } : {}),
       accentColor: previous.accentColor ?? next.accentColor,
       environments,
       sourceLabel: environments.length > 0 ? null : (previous.sourceLabel ?? next.sourceLabel),
@@ -449,6 +452,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
           displayName: account.email ? null : hubAccountName(account),
           email: account.email,
           plan: account.plan,
+          ...(account.newSessions ? { newSessions: true } : {}),
           accentColor: undefined,
           environments: [],
           sourceLabel,
