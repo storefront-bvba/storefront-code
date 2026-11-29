@@ -1,6 +1,6 @@
 ---
 name: storefront-upstream-check
-description: Weekly check whether a newer upstream T3 Code stable release is worth rebasing Storefront Code onto. Reads the release notes, looks for anything new that phones home, new migrations and dependencies, checks whether upstream now fixes something the fork carries, estimates the rebase conflicts with a dry-run merge, runs the fork's guards on the merged tree, and advises. Advice only, it never rebases, builds or restarts. Use when asked whether a new T3 Code version is worth a rebase, "kijk of er goeie dingen in de laatste T3 Code zitten", "is een rebase de moeite waard", for the weekly upstream check, or /storefront-upstream-check.
+description: Weekly check whether a newer upstream T3 Code stable release is worth rebasing Storefront Code onto. Reads the release notes, looks for anything new that phones home, new migrations and dependencies, checks whether upstream now fixes something the fork carries, estimates the rebase conflicts with a dry-run merge, runs the fork's guards on the merged tree, and advises. Advice only, it never rebases, builds or restarts. Use when asked whether a new T3 Code version is worth a rebase, "is een rebase de moeite waard", "zoek uit wat een rebase kost", as the second question after storefront-upstream-news, for the weekly upstream check, or /storefront-upstream-check. Only "what is new" is storefront-upstream-news.
 ---
 
 # Storefront Code: weekly upstream check

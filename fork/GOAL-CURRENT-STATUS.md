@@ -108,7 +108,9 @@ patch, a PR, a sync, a decision, a finding.
       Subscription".
   40. `fork:` weekly upstream check: the skill `.agents/skills/storefront-upstream-check/` and
       `fork/scripts/upstream-check.sh` (release notes, watched paths, migrations, dry-run merge,
-      guards on the merged tree in a scratch worktree). Advice only.
+      guards on the merged tree in a scratch worktree). Advice only. The quick first read is the
+      skill `storefront-upstream-news` with `fork/scripts/upstream-news.sh`: what is new since the
+      previous look, in plain words, without conflicts or guards.
   41. `fork(server):` temporary cleanup log: with `STOREFRONT_CLEANUP_LOG`, every voice cleanup
       appends raw text, cleaned text, draft and duration to that file
       (`apps/server/src/storefront/cleanup/cleanupLog.ts`, one pipe in `HubCleanup.ts`). F2. Drop it
