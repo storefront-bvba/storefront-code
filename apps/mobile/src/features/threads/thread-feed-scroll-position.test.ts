@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   resolveThreadFeedSubmissionAnchor,
   resolveThreadWorkGroupInitialScroll,
+  shouldFollowThreadFeedSubmission,
 } from "./thread-feed-scroll-position";
 
 describe("tool-group scroll restoration", () => {
@@ -93,5 +94,37 @@ describe("resolveThreadFeedSubmissionAnchor", () => {
         queuedMessageCount: 0,
       }),
     ).toBeNull();
+  });
+});
+
+describe("shouldFollowThreadFeedSubmission", () => {
+  const send = {
+    contentReady: true,
+    anchoredToSubmission: false,
+    dismissingKeyboard: true,
+    readerAtEnd: true,
+  };
+
+  it("follows a send with the keyboard open only for a reader at the end", () => {
+    expect(shouldFollowThreadFeedSubmission(send)).toBe(true);
+    expect(shouldFollowThreadFeedSubmission({ ...send, readerAtEnd: false })).toBe(false);
+  });
+
+  it("follows the anchored first message wherever the reader is", () => {
+    expect(
+      shouldFollowThreadFeedSubmission({
+        ...send,
+        anchoredToSubmission: true,
+        dismissingKeyboard: false,
+        readerAtEnd: false,
+      }),
+    ).toBe(true);
+    expect(
+      shouldFollowThreadFeedSubmission({
+        ...send,
+        anchoredToSubmission: true,
+        contentReady: false,
+      }),
+    ).toBe(false);
   });
 });

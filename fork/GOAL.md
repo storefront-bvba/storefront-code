@@ -133,6 +133,8 @@ Written by Wouter on 2026-11-26. Changes to a wish are noted in place, with a da
   when you end up in a thread and the footer menu is still shown. This blocks the prompt textarea
   preventing normal interaction. I believe this situation occurs when clicking the live updates or
   other link that takes you to a specific thread while the menu was still open.
+- _2026-11-29:_ Sending a message scrolls the whole conversation down to show it. That is no use
+  when you are still reading higher up: you lose your place.
 
 ### Essential features
 
