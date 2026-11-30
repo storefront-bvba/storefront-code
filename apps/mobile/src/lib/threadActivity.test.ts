@@ -970,6 +970,27 @@ describe("buildThreadFeed", () => {
     ).toBe(null);
   });
 
+  it("names the fold that hides a sent message, which citations name by its turn item", () => {
+    const sent: OrchestrationV2TurnItem = {
+      ...base("item-sent", "2026-06-20T00:00:02.500Z", 2),
+      type: "dynamic_tool",
+      toolName: "t3-code.send_to_user",
+      input: {},
+      output: { sentMessage: "Status: the checks run." },
+    };
+    const feed = buildThreadFeed(
+      [userMessage(), command(), sent, assistantMessage()].map((item, position) =>
+        projected(item, position),
+      ),
+    );
+    expect(feed).toContainEqual(
+      expect.objectContaining({ type: "sent-message", itemId: "item-sent" }),
+    );
+    expect(
+      messageFoldRunId(feed, "item-sent", deriveThreadFeedPresentation(feed, null, new Set())),
+    ).toBe(runId);
+  });
+
   it("folds progress messages while keeping the final assistant answer visible", () => {
     const opening = {
       ...assistantMessage("2026-06-20T00:00:01.500Z"),

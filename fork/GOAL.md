@@ -135,6 +135,8 @@ Written by Wouter on 2026-11-26. Changes to a wish are noted in place, with a da
   other link that takes you to a specific thread while the menu was still open.
 - _2026-11-29:_ Sending a message scrolls the whole conversation down to show it. That is no use
   when you are still reading higher up: you lose your place.
+- _2026-11-30:_ On the iPhone, selecting text shows no "Cite" button. On the iPad it was there the
+  evening before.
 
 ### Essential features
 

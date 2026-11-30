@@ -145,6 +145,11 @@ patch, a PR, a sync, a decision, a finding.
       (`apps/mobile/src/features/threads/thread-feed-scroll-position.ts`, test beside it) used in
       `ThreadDetailScreen.tsx`; web and desktop: a guard in `anchorNewTurn`
       (`apps/web/src/components/chat/useTimelineFollow.ts`, 2 lines). B4.
+  48. `fork:` a message an agent shows with `send_to_user` can be cited on mobile, as on web
+      (2026-11-30): the sent-message row gets the Cite action, naming the turn item as web does
+      (`itemId` on the entry in `apps/mobile/src/lib/threadActivity.ts`), and opening such a citation
+      finds the row, also inside a folded run (`messageFoldRunId`, test beside it;
+      `apps/mobile/src/features/threads/ThreadFeed.tsx`). B5.
 - **Run the guards** after every rebase: `node fork/scripts/check-telemetry.mjs` and
   `node fork/scripts/check-push-port.mjs` (upstream changed relay code that F5 copied). The Linux build runs
   it on the source, runs `fork/scripts/check-build.sh`, and checks its own archive with
@@ -247,6 +252,7 @@ upstream would take it.
 | B2  | Selecting text to the left closes the panel             | Fixed in fork; checked by Wouter on the iPhone (2026-11-27)                                                                                                           | Upstream PR                                                                                                           | S    | Upstream PR #44030 (open)                  |
 | B3  | Bottom menu bar stays visible in a thread               | Fixed in fork, on `storefront` since 2026-11-26 (reproduced and verified in the simulator); in TestFlight build 202611261654                                          | Upstream PR                                                                                                           | S    | Good                                       |
 | B4  | Sending jumps to the end while you read higher up       | Fixed in fork (patch 47, not built yet); web checked in the browser, iOS unit-tested only                                                                             | Fork; upstream treats it as a feature                                                                                 | S    | Doubtful (#38795, #44920 closed)           |
+| B5  | "Cite" missing on the iPhone                            | Fixed in fork (patch 48, not built yet); typecheck and unit test, no device check yet                                                                                 | Upstream PR (fix), not opened                                                                                         | S    | Good (web already cites these)             |
 | F1  | No telemetry or tracking                                | Done: fork patches, guard and build checks; host runs our build with opt-outs and the managed policy (active since 2026-11-26 18:41)                                  | Config + small patch + guard                                                                                          | S    | No (on by default upstream)                |
 | F2  | 2-step voice input (Deepgram)                           | Live since 2026-11-26; fast cleanup (patch 22) since 2026-11-27; Ogg Opus (F2b, ~1/20 of the PCM bytes) and waking dictation live on the host, app in TestFlight 1040 | Fork: Deepgram backend behind the environment's speech service, live stream from web and app, upstream's cleanup step | M–L  | No for now (closed #32530)                 |
 | F3  | Subagent model and effort visible                       | Fixed in fork, live on the host since 2026-11-26 (`.68`): effort shows while a Claude Code subagent runs                                                              | Fork patch now, upstream bug-fix PR later                                                                             | S    | Good (follows #35333 and #43023)           |
@@ -378,6 +384,18 @@ What the Omarchy host needs outside the repository; how to install it is in
   duplicate, 2026-11-28), both asking for a setting. Our rule without a setting is proposed in a
   [comment on Idea #38827](https://github.com/pingdotgg/t3code/discussions/38827#discussioncomment-20017380)
   (2026-11-30).
+
+### B5: "Cite" missing on the iPhone
+
+- Reported by Wouter on 2026-11-30 with a screenshot: no Cite in the selection menu on the iPhone,
+  while he saw it on the iPad the evening before. Not the device: the selected text was a status
+  the agent showed with `send_to_user` (a "sent message"), and the app gave those rows no Cite.
+  Ordinary replies have it on both devices. Web cites sent messages by their turn item id
+  (`SentMessageTimelineRow`).
+- Fix (patch 48): the same Cite on sent messages, with the turn item as message id so a citation
+  made on the phone opens on web and the other way round; a jump to it also unfolds its run.
+- Checked: typecheck and unit test. Open: check on the iPhone with the next TestFlight build.
+- Upstream: a clean bug fix (mobile lags web), a PR candidate once checked on the iPhone.
 
 ### F1: telemetry
 

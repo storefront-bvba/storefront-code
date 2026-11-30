@@ -202,6 +202,8 @@ type RawThreadFeedEntry = (
   | {
       readonly type: "sent-message";
       readonly id: string;
+      /** The turn item, which web and mobile cite as its message id. */
+      readonly itemId: string;
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly text: string;
@@ -1191,21 +1193,23 @@ export function threadFeedEntryMatchesSource(
   entry: {
     readonly type: string;
     readonly id: string;
+    readonly itemId?: string;
     readonly activities?: ReadonlyArray<ThreadFeedActivity>;
   },
   sourceId: string,
 ): boolean {
   if (entry.type === "message") return entry.id === sourceId;
+  if (entry.type === "sent-message") return entry.itemId === sourceId;
   if (entry.type !== "activity-group") return false;
   const item = entry.activities?.[0]?.projectedItem.item;
   return item?.type === "proposed_plan" && item.id === sourceId;
 }
 
 /**
- * The key a run fold uses for the source `entryId`: its run, or for an
- * imported message with no run, the runless key of the user message before
- * it, or the segment after its run's last steer when `presented` shows that
- * fold. Null for user messages, which never fold.
+ * The key a run fold uses for the source `entryId` (a sent message by its turn
+ * item): its run, or for an imported message with no run, the runless key of
+ * the user message before it, or the segment after its run's last steer when
+ * `presented` shows that fold. Null for user messages, which never fold.
  */
 export function messageFoldRunId(
   feed: ReadonlyArray<ThreadFeedEntry>,
@@ -1214,6 +1218,15 @@ export function messageFoldRunId(
 ): RunId | null {
   let runlessKey: RunId | null = null;
   const lastSteerIdByRunId = new Map<RunId, string>();
+  const foldKey = (runId: RunId | null) => {
+    const steerId = runId === null ? undefined : lastSteerIdByRunId.get(runId);
+    if (runId === null || steerId === undefined) return runId;
+    // Tool visibility can drop all output before the steer, leaving no split.
+    const steerKey = steerFoldRunId(runId, steerId);
+    return presented.some((row) => row.type === "run-fold" && row.runId === steerKey)
+      ? steerKey
+      : runId;
+  };
   for (const entry of feed) {
     if (entry.type === "message" && entry.message.role === "user") {
       if (entry.id === entryId) return null;
@@ -1222,14 +1235,7 @@ export function messageFoldRunId(
       }
       runlessKey = entry.message.runId == null ? RunId.make(`runless:${entry.id}`) : null;
     } else if (threadFeedEntryMatchesSource(entry, entryId)) {
-      const runId = feedEntryFoldRunId(entry, runlessKey);
-      const steerId = runId === null ? undefined : lastSteerIdByRunId.get(runId);
-      if (runId === null || steerId === undefined) return runId;
-      // Tool visibility can drop all output before the steer, leaving no split.
-      const steerKey = steerFoldRunId(runId, steerId);
-      return presented.some((row) => row.type === "run-fold" && row.runId === steerKey)
-        ? steerKey
-        : runId;
+      return foldKey(feedEntryFoldRunId(entry, runlessKey));
     }
   }
   return null;
@@ -2782,6 +2788,7 @@ export function buildThreadFeed(
         type: "sent-message",
         id: `sent-message:${row.visibility}:${row.sourceThreadId}:${row.sourceItemId}`,
         historyEndOrdinal: item.ordinal,
+        itemId: item.id,
         createdAt,
         runId: item.runId,
         text: sentMessage,
