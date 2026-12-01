@@ -478,7 +478,7 @@ describe("CLIProxyAPI built-in management API", () => {
           body: { seven_day: { utilization: 50, resets_at: "2099-01-01T00:00:00Z" } },
         }),
       });
-      const result = yield* (yield* test.api).readAccounts(config);
+      const { accounts: result } = yield* (yield* test.api).readAccounts(config);
       expect(result.map((account) => account.plan)).toEqual([
         "Claude Ultra Subscription",
         "Claude Subscription",
@@ -498,7 +498,7 @@ describe("CLIProxyAPI built-in management API", () => {
           body: { seven_day: { utilization: 50, resets_at: "2099-01-01T00:00:00Z" } },
         }),
       });
-      const result = yield* (yield* test.api).readAccounts(config);
+      const { accounts: result } = yield* (yield* test.api).readAccounts(config);
       expect(result.map((account) => account.newSessions)).toEqual([undefined, true]);
     }),
   );
