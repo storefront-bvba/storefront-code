@@ -28,6 +28,7 @@ OUT="$ROOT/build/linux-cli"
 mkdir -p "$OUT"
 # A worktree's .git names the main checkout's git directory by its absolute path; mount it there.
 GIT_COMMON=$(realpath "$(git rev-parse --git-common-dir)")
+CHECK_BUILD_BASE=$(git merge-base upstream/main HEAD 2>/dev/null || true)
 
 echo "== Storefront Code $VERSION for linux-x64 from $(git rev-parse --short HEAD) (node $NODE_VERSION, pnpm $PNPM_VERSION)"
 [ -z "$(git status --porcelain --untracked-files=no)" ] || echo "note: uncommitted changes are not part of this build"
@@ -35,6 +36,7 @@ echo "== Storefront Code $VERSION for linux-x64 from $(git rev-parse --short HEA
 # The container script is one single-quoted argument: no single quote may appear inside it.
 docker run --rm --name "${CONTAINER_NAME:-storefront-code-build-$$}" \
 	-e VERSION="$VERSION" -e NODE_VERSION="$NODE_VERSION" -e PNPM_VERSION="$PNPM_VERSION" \
+	-e CHECK_BUILD_BASE="$CHECK_BUILD_BASE" \
 	-e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
 	-v "$ROOT:/repo:ro" -v "$GIT_COMMON:$GIT_COMMON:ro" -v "$OUT:/out" \
 	-v storefront-code-pnpm-store:/root/.local/share/pnpm/store \

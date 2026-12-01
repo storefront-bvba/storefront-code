@@ -18,7 +18,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 export PATH="$PWD/node_modules/.bin:$PATH"
-base=$(git describe --tags --abbrev=0 --exclude '*-*' HEAD)
+base=${CHECK_BUILD_BASE:-$(git describe --tags --abbrev=0 --exclude '*-*' HEAD)}
 
 # Tests that fail by design in the fork, by name (vitest matches "<describe> <test>"):
 # our own bundle IDs (apps/mobile/app.config.test.ts) and our own release repository
