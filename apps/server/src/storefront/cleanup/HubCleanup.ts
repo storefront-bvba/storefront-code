@@ -4,6 +4,7 @@
  * of starting a Claude Code session: under a second instead of four to six.
  */
 import { DEFAULT_SPEECH_POST_PROCESSING_PROMPT, TextGenerationError } from "@t3tools/contracts";
+import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -102,10 +103,23 @@ const make = Effect.gen(function* () {
         );
         if (body.stop_reason !== "end_turn")
           return yield* failure(`Cleanup stopped early (${body.stop_reason ?? "no reason"}).`);
-        const text = body.content
+        const raw = body.content
           .flatMap((block) => (block.type === "text" && block.text ? [block.text] : []))
           .join("")
           .trim();
+        const generated = yield* TextGenerationOperations.decodeJsonReply(
+          {
+            operation: "generateTranscriptionPostProcessing",
+            outputSchema: TextGenerationOperations.TranscriptionPostProcessingOutput,
+          },
+          `Cleanup model ${model}`,
+          raw,
+        ).pipe(
+          Effect.mapError(
+            (cause) => new SpeechOperationError({ operation: "post-processing", cause }),
+          ),
+        );
+        const text = generated.transcription.trim();
         return {
           text: text ? applySpeechAliases(text, input.options.speechCustomWords) : input.transcript,
         };

@@ -40,7 +40,11 @@ const agentCleanup = Layer.mock(SpeechPostProcessing)({
 type Seen = { authorization?: string | undefined; path?: string; body?: Record<string, unknown> };
 
 /** A stand-in for the hub's /v1/messages: records the request and answers like the Messages API. */
-const fakeHub = (seen: Seen, status: number) =>
+const fakeHub = (
+  seen: Seen,
+  status: number,
+  replyText = JSON.stringify({ transcription: "Check de readme op productie." }),
+) =>
   HttpRouter.add(
     "POST",
     "/v1/messages",
@@ -52,7 +56,7 @@ const fakeHub = (seen: Seen, status: number) =>
       if (status !== 200) return HttpServerResponse.jsonUnsafe({ error: {} }, { status });
       return HttpServerResponse.jsonUnsafe({
         stop_reason: "end_turn",
-        content: [{ type: "text", text: "Check de readme op productie." }],
+        content: [{ type: "text", text: replyText }],
       });
     }),
   );
@@ -61,9 +65,13 @@ const hubCleanup = Effect.fn("test.hubCleanup")(function* (
   env: Record<string, string>,
   seen: Seen,
   status = 200,
+  replyText?: string,
 ) {
   yield* Layer.build(
-    HttpRouter.serve(fakeHub(seen, status), { disableLogger: true, disableListenLog: true }),
+    HttpRouter.serve(fakeHub(seen, status, replyText), {
+      disableLogger: true,
+      disableListenLog: true,
+    }),
   );
   const address = (yield* HttpServer.HttpServer).address as NetAddress.InetAddress;
   const services = yield* Layer.build(
@@ -181,6 +189,47 @@ it.live("records a failed cleanup with its reason and still fails it", () =>
         error: expect.stringContaining("HTTP 429"),
       }),
     ]);
+  }).pipe(Effect.scoped, Effect.provide(testServices)),
+);
+
+it.live("extracts JSON wrapped in Markdown fences", () =>
+  Effect.gen(function* () {
+    const fenced = yield* hubCleanup(
+      { STOREFRONT_CLEANUP_MODEL: "claude-sonnet-5-5" },
+      {},
+      200,
+      '```json\n{"transcription": "Check de readme op productie."}\n```',
+    );
+    expect(yield* fenced.process(request)).toEqual({ text: "Check de README op productie." });
+  }).pipe(Effect.scoped, Effect.provide(testServices)),
+);
+
+it.live("falls back to the raw transcript when transcription is blank", () =>
+  Effect.gen(function* () {
+    const blank = yield* hubCleanup(
+      { STOREFRONT_CLEANUP_MODEL: "claude-sonnet-5-5" },
+      {},
+      200,
+      '{"transcription": "   "}',
+    );
+    expect(yield* blank.process(request)).toEqual({ text: request.transcript });
+  }).pipe(Effect.scoped, Effect.provide(testServices)),
+);
+
+it.live("fails with invalid structured output when the model ignores the JSON format", () =>
+  Effect.gen(function* () {
+    const cleanup = yield* hubCleanup(
+      { STOREFRONT_CLEANUP_MODEL: "claude-sonnet-5-5" },
+      {},
+      200,
+      "Check de readme op productie.",
+    );
+    const error = yield* Effect.flip(cleanup.process(request));
+    expect(error).toBeInstanceOf(SpeechOperationError);
+    expect(isTextGenerationError(error.cause)).toBe(true);
+    expect((error.cause as TextGenerationError).detail).toBe(
+      "Cleanup model claude-sonnet-5-5 returned invalid structured output.",
+    );
   }).pipe(Effect.scoped, Effect.provide(testServices)),
 );
 
