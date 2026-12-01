@@ -16,8 +16,8 @@
     "apps/mobile/src/features/voice-input/voiceInputMetering.ts": {
       "other-vendor": 2
     },
-    "apps/server/src/telemetry/AnalyticsService.ts": {
-      "posthog": 5
+    "apps/web/src/components/files/epubPreview.ts": {
+      "other-vendor": 1
     },
     "apps/web/src/components/settings/ScheduledTasksSettings.tsx": {
       "sentry": 1
@@ -33,15 +33,13 @@
     }
   },
   "dependencies": {
-    "apps/mobile/package.json": [
-      "expo-observe"
-    ]
+    "apps/mobile/package.json": ["expo-observe"]
   },
   "hosts": [
     "1.1.1.1",
     "a.dev",
     "accounts.google.com",
-    "accounts.x.ai",
+    "agent-plugins.org",
     "agentclientprotocol.com",
     "antigravity-cli-auto-updater-974169037036.us-central1.run.app",
     "antigravity.google",
@@ -60,7 +58,6 @@
     "apps.apple.com",
     "aurora-gpu.t3.sh",
     "auth.openai.com",
-    "auth.x.ai",
     "bitbucket.org",
     "cdn.agentclientprotocol.com",
     "challenges.cloudflare.com",
@@ -69,10 +66,8 @@
     "claude.com",
     "cli-chat-proxy.grok.com",
     "cli.github.com",
-    "cloudcode-pa.googleapis.com",
     "codeberg.org",
     "cursor.com",
-    "daily-cloudcode-pa.googleapis.com",
     "dev.azure.com",
     "developers.openai.com",
     "docs.github.com",
@@ -90,7 +85,9 @@
     "gitlab.com",
     "googlechromelabs.github.io",
     "hermes-agent.nousresearch.com",
+    "html.spec.whatwg.org",
     "huggingface.co",
+    "id.atlassian.com",
     "incubator.callstack.com",
     "json-schema.org",
     "kagi.com",
@@ -99,10 +96,11 @@
     "login.tailscale.com",
     "muse.ai",
     "nightly.app.t3.codes",
-    "oauth2.googleapis.com",
+    "ns.adobe.com",
     "open-vsx.org",
     "opencode.ai",
     "opencode2.replay",
+    "openoffice.org",
     "openrouter.ai",
     "origin.cursor.com",
     "platform.claude.com",
@@ -111,6 +109,7 @@
     "pocket-pi.t3.sh",
     "poke.com",
     "purl.oclc.org",
+    "purl.org",
     "raw.githubusercontent.com",
     "registry.npmjs.org",
     "releases.fx.sh",
@@ -126,15 +125,13 @@
     "t3.chat",
     "t3.codes",
     "tailwindcss.com",
-    "teams.cloud.microsoft",
-    "teams.microsoft.com",
     "u.expo.dev",
     "vertexaisearch.cloud.google.com",
     "www.apple.com",
     "www.bing.com",
+    "www.daisy.org",
     "www.ecosia.org",
     "www.google.com",
-    "www.googleapis.com",
     "www.idpf.org",
     "www.jsonrpc.org",
     "www.meta.com",
