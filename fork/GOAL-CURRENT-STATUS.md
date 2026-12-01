@@ -261,6 +261,7 @@ upstream would take it.
 | B3  | Bottom menu bar stays visible in a thread               | Fixed in fork, on `storefront` since 2026-11-26 (reproduced and verified in the simulator); in TestFlight build 202611261654                                                                                                                                                        | Upstream PR                                                                                                           | S    | Good                                       |
 | B4  | Sending jumps to the end while you read higher up       | Fixed in fork (patch 47); live on web and desktop in `.161` (checked in the browser); iOS in TestFlight 202611300454, unit-tested only                                                                                                                                              | Fork; upstream treats it as a feature                                                                                 | S    | Doubtful (#38795, #44920 closed)           |
 | B5  | "Cite" missing on the iPhone                            | Fixed in fork (patch 48), in TestFlight build 202611300454; typecheck and unit test, iPhone check open                                                                                                                                                                              | Upstream PR (fix), not opened                                                                                         | S    | Good (web already cites these)             |
+| B6  | Blank thread on reopen during a long quiet run          | Open (2026-12-01, diagnosed); waiting for the `v0.1.14` rebase round                                                                                                                                                                                                                | Server bounded-snapshot fix + mobile button spacing                                                                   | S    | Good for the snapshot fix                  |
 | F1  | No telemetry or tracking                                | Done: fork patches, guard and build checks; host runs our build with opt-outs and the managed policy (active since 2026-11-26 18:41)                                                                                                                                                | Config + small patch + guard                                                                                          | S    | No (on by default upstream)                |
 | F2  | 2-step voice input (Deepgram)                           | Live since 2026-11-26; fast cleanup (patch 22) since 2026-11-27; Ogg Opus (F2b, ~1/20 of the PCM bytes) and waking dictation live on the host, app in TestFlight 1040; iOS dictation as a second method to compare (patch 49, TestFlight 202611300822, not tried on the iPhone yet) | Fork: Deepgram backend behind the environment's speech service, live stream from web and app, upstream's cleanup step | M–L  | No for now (closed #32530)                 |
 | F3  | Subagent model and effort visible                       | Fixed in fork, live on the host since 2026-11-26 (`.68`): effort shows while a Claude Code subagent runs                                                                                                                                                                            | Fork patch now, upstream bug-fix PR later                                                                             | S    | Good (follows #35333 and #43023)           |
@@ -404,6 +405,24 @@ What the Omarchy host needs outside the repository; how to install it is in
   made on the phone opens on web and the other way round; a jump to it also unfolds its run.
 - Checked: typecheck and unit test. Open: check on the iPhone with the next TestFlight build.
 - Upstream: a clean bug fix (mobile lags web), a PR candidate once checked on the iPhone.
+
+### B6: blank thread on reopen during a long quiet run
+
+- Reported by Wouter on 2026-12-01 with an iPhone screenshot (`Working for 1h 39m 23s`, Gemini Nano
+  4): reopening the thread left the conversation completely blank except for "Load earlier activity"
+  and the live working row; even the last message visible before disappeared.
+- Cause: when a reconnect misses more than 128 events (`THREAD_RESUME_MAX_REPLAY_EVENTS` in
+  `apps/server/src/orchestration-v2/ThreadStream.ts`) or 1 MB, the server falls back to a fresh
+  bounded snapshot, replacing the client's timeline. Completed runs fold large work logs via
+  `deferWorkHistoryRows`, but a live run folds nothing (`ProjectionStore.ts`); once it passes 500
+  items without reaching a `user_message`, `selectOlderTimelinePage` (`threadHistoryPaging.ts`)
+  caps the snapshot to 75 items (`maxItems`), all of which are collapsed work/reasoning rows.
+- Secondary layout issue on the same screen: `ThreadUsageIndicator` (top-right, `navigationHeaderHeight + 8`)
+  overlaps the centered "Load earlier activity" button in `ThreadFeed.tsx`.
+- Plan: wait for the `v0.1.14` rebase round (upstream `main` does not fix this yet), then keep at
+  least the current turn's user/last conversation message in bounded snapshots (or fold older
+  completed work inside a running turn) and give "Load earlier activity" clearance from the usage
+  pill.
 
 ### F1: telemetry
 

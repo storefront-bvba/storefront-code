@@ -137,6 +137,10 @@ Written by Wouter on 2026-11-26. Changes to a wish are noted in place, with a da
   when you are still reading higher up: you lose your place.
 - _2026-11-30:_ On the iPhone, selecting text shows no "Cite" button. On the iPad it was there the
   evening before.
+- _2026-12-01:_ Reopening a thread on the iPhone after a quiet model (such as Gemini Nano 4) has
+  been working for a long time can leave the conversation blank, with only "Load earlier activity"
+  and the current working row—even the last message you already saw disappears. The usage pill in
+  the top-right also overlaps the "Load earlier activity" button.
 
 ### Essential features
 
