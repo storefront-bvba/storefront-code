@@ -40,9 +40,12 @@ workflow.
   `storefront-upstream-news` only tells what is new.
 - **Keep the two docs current.** Every change, PR, sync and decision updates
   [GOAL-CURRENT-STATUS.md](GOAL-CURRENT-STATUS.md).
-- **One server build, one restart per round.** A host restart interrupts Wouter's work, so all
-  changes that touch the server or the web UI are collected and shipped together, and the host
-  restarts once (only when no thread runs). App-only changes ship through TestFlight in between.
+- **One server build, one restart per round, swapped automatically when idle.** A host restart
+  interrupts Wouter's work, so all changes that touch the server or the web UI are collected and
+  shipped together, and the host restarts once (only when no thread runs). Do not ask before
+  committing, building (`fork/scripts/build-linux-cli.sh`) and starting the detached idle swap
+  (`systemd-run --user --collect ... fork/scripts/install-runtime.sh`): always run it automatically
+  once a server/web change is verified. App-only changes ship through TestFlight in between.
 - **Every sync re-checks every goal.** A clean rebase proves nothing: upstream can add telemetry,
   a new outbound connection or a new dependency without touching our patches, and it can fix a
   bug or add a feature we carry ourselves. Never sync blindly; work through the checklist below.

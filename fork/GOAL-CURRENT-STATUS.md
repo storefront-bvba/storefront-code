@@ -51,8 +51,9 @@ patch, a PR, a sync, a decision, a finding.
       mark in the title, widget and Live Activity, no "Beta" badge, and a Babel plugin that renames
       "T3 Code" in the app's strings (see F6 below; assets from `fork/scripts/brand-assets.py`).
   22. `fork(server):` fast voice cleanup: with `STOREFRONT_CLEANUP_MODEL`, cleanup calls the hub's
-      Messages API directly with thinking off (`apps/server/src/storefront/cleanup/HubCleanup.ts`,
-      one line in `apps/server/src/speech/http.ts`). F2.
+      Messages API directly with thinking off and decodes the `{ transcription }` JSON reply via
+      `decodeJsonReply` (`apps/server/src/storefront/cleanup/HubCleanup.ts`, one line in
+      `apps/server/src/speech/http.ts`). F2.
   23. `fork(server):` `STOREFRONT_HUB_ORIGIN` names the API origin of a hub whose usage source has
       another address (`apps/server/src/storefront/usage/hubOrigin.ts`, one line in
       `apps/server/src/usage/UsageLimitSources.ts`). Fixes the missing usage pill in threads. F4.
@@ -861,3 +862,4 @@ need.
 | 2026-11-26 | Voice (F2): Deepgram runs behind the environment's own speech service and stream, not as a separate service; nova-3 multilingual with nl-BE and en hints on the EU endpoint; on the phone, cleanup runs automatically when the environment uses Deepgram.                                                                                                                                         |
 | 2026-11-30 | Voice (F2): iOS dictation (`DictationTranscriber`, nl-BE) is a second method of the environment on the phone, beside Deepgram, so Wouter can compare; the environment's cleanup runs for both.                                                                                                                                                                                                    |
 | 2026-12-01 | Voice (F2): dropped iOS dictation (patch 49) after testing; Deepgram suffices.                                                                                                                                                                                                                                                                                                                    |
+| 2026-12-01 | Server builds and swaps: after verifying a server/web fix, commit, run `fork/scripts/build-linux-cli.sh`, and start the detached idle swap (`install-runtime.sh` via `systemd-run --user`) automatically without asking first.                                                                                                                                                                    |
