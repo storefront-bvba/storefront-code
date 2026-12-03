@@ -47,7 +47,8 @@ patch, a PR, a sync, a decision, a finding.
   20. `fork(mobile):` B1-B3 (4 commits, 2026-11-26): the dock stays hidden when the app opens straight
       into a thread; a Live Activity the app starts links to its thread; taps open a thread that
       needs you, else a finished one; a drag in the focused composer selects text (see B1-B3 below;
-      B2 `6e7f9885fe` landed upstream in `#44048` on 2026-12-03 and drops out at the next rebase).
+      B2 `6e7f9885fe` landed upstream in `#44048` on 2026-12-03 and B3 `1555a54779` is already
+      covered upstream by `#45003` — drop both at the next rebase).
   21. `fork(mobile):` our names and look in the app: "Code" on the home screen, icon, splash, the S
       mark in the title, widget and Live Activity, no "Beta" badge, and a Babel plugin that renames
       "T3 Code" in the app's strings (see F6 below; assets from `fork/scripts/brand-assets.py`).
@@ -211,14 +212,17 @@ Next, in this order:
 2. **Upstream PRs**: B2 landed in upstream `main` on 2026-12-03 via
    [#44048](https://github.com/pingdotgg/t3code/pull/44048) (superseding our
    [#44030](https://github.com/pingdotgg/t3code/pull/44030), keeping Wouter's commit plus an iOS
-   regression test); drop our B2 commit (`6e7f9885fe`) at the next rebase. B2 worktree and branch
-   cleaned up (`pr-evidence-b2` kept). Next PR prepared: F3 (`fix/claude-running-subagent-effort`
-   on `origin`, commit `01f0b49b5a` on `upstream/main` `ddc72ec5c9`, worktree
-   `../storefront-code-pr-f3`, `check:changed` + 537 tests green; still needs real-run before/after
-   capture before opening). Other candidates (0 open now, limit is 3): B1's link fix and B3 once
-   Wouter has seen them work on the iPhone, B5 (Cite on `send_to_user` messages), and patch 43
-   (Live Activity refresh). The PR names the model, as upstream asks; Wouter allowed that for
-   upstream PRs (2026-11-27).
+   regression test); B3 is already fixed upstream by
+   [#45003](https://github.com/pingdotgg/t3code/pull/45003) (`b08cfebf90`, merged 2026-11-28,
+   already in our base) — drop both fork commits (`6e7f9885fe` and `1555a54779`) at the next
+   rebase. B2 worktree and branch cleaned up (`pr-evidence-b2` kept). **F3 is open** as
+   [#48099](https://github.com/pingdotgg/t3code/pull/48099) (branch
+   `fix/claude-running-subagent-effort`, commit `01f0b49b5a`, worktree `../storefront-code-pr-f3`).
+   **B1 (link fix) is prepared** on `fix/ios-live-activity-tap-opens-thread` (`origin`, commit
+   `bde6e81d92`, worktree `../storefront-code-pr-b1`, `check:changed` green, simulator evidence in
+   `~/.local/share/storefront-code/evidence/B1/`). Other candidates (1/3 open now): B5 (Cite on
+   `send_to_user` messages) and patch 43 (Live Activity refresh). The PR names the model, as
+   upstream asks; Wouter allowed that for upstream PRs (2026-11-27).
    Ideas comments (#32516, #40926, #32499) and an Idea for Opus voice streaming as drafts for him.
 3. **F8, sleep and wake**: built on 2026-11-27 after Wouter approved
    [design/F8-sleep-and-wake.md](design/F8-sleep-and-wake.md): the relay `fork/wake-relay/`, the
@@ -258,15 +262,15 @@ upstream would take it.
 
 | #   | Wish                                                    | State                                                                                                                                                                                                                                            | Route                                                                                                                 | Size | Upstream                                   |
 | --- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------ |
-| B1  | Live Activity tap opens the right thread                | Fixed in fork, on `storefront` since 2026-11-26 (reproduced and verified in the simulator); in TestFlight build 202611261654; tap with real pushes on the iPhone open                                                                            | Upstream PR (fix); order change in fork                                                                               | S    | Good for the fix                           |
+| B1  | Live Activity tap opens the right thread                | Fixed in fork since 2026-11-26 (verified in simulator); link-fix PR branch `fix/ios-live-activity-tap-opens-thread` ready on `origin` (`bde6e81d92`, `check:changed` green)                                                                      | Upstream PR (link fix ready); order change in fork                                                                    | S    | Branch ready (not opened yet)              |
 | B2  | Selecting text to the left closes the panel             | Merged upstream on 2026-12-03 via #44048 (superseding #44030); drop fork commit `6e7f9885fe` at next rebase                                                                                                                                      | Upstream PR (merged)                                                                                                  | S    | Merged in #44048 (2026-12-03)              |
-| B3  | Bottom menu bar stays visible in a thread               | Fixed in fork, on `storefront` since 2026-11-26 (reproduced and verified in the simulator); in TestFlight build 202611261654                                                                                                                     | Upstream PR                                                                                                           | S    | Good                                       |
+| B3  | Bottom menu bar stays visible in a thread               | Fixed upstream by #45003 (`b08cfebf90`, 2026-11-28, already in our base); drop fork commit `1555a54779` at next rebase                                                                                                                           | Fixed upstream (#45003)                                                                                               | S    | Already fixed upstream (#45003)            |
 | B4  | Sending jumps to the end while you read higher up       | Fixed in fork (patch 47); live on web and desktop in `.161` (checked in the browser); iOS in TestFlight 202611300454, unit-tested only                                                                                                           | Fork; upstream treats it as a feature                                                                                 | S    | Doubtful (#38795, #44920 closed)           |
 | B5  | "Cite" missing on the iPhone                            | Fixed in fork (patch 48), in TestFlight build 202611300454; typecheck and unit test, iPhone check open                                                                                                                                           | Upstream PR (fix), not opened                                                                                         | S    | Good (web already cites these)             |
 | B6  | Blank thread on reopen during a long quiet run          | Open (2026-12-01, diagnosed); waiting for the `v0.1.14` rebase round                                                                                                                                                                             | Server bounded-snapshot fix + mobile button spacing                                                                   | S    | Good for the snapshot fix                  |
 | F1  | No telemetry or tracking                                | Done: fork patches, guard and build checks; host runs our build with opt-outs and the managed policy (active since 2026-11-26 18:41)                                                                                                             | Config + small patch + guard                                                                                          | S    | No (on by default upstream)                |
 | F2  | 2-step voice input (Deepgram)                           | Live since 2026-11-26; fast cleanup (patch 22) since 2026-11-27; Ogg Opus (F2b, ~1/20 of the PCM bytes) and waking dictation live on the host, app in TestFlight 1040 (iOS dictation trial of patch 49 dropped on 2026-12-01; Deepgram suffices) | Fork: Deepgram backend behind the environment's speech service, live stream from web and app, upstream's cleanup step | M–L  | No for now (closed #32530)                 |
-| F3  | Subagent model and effort visible                       | Fixed in fork, live on the host since 2026-11-26 (`.68`): effort shows while a Claude Code subagent runs                                                                                                                                         | Fork patch now, upstream bug-fix PR later                                                                             | S    | Good (follows #35333 and #43023)           |
+| F3  | Subagent model and effort visible                       | Fixed in fork, live on the host since 2026-11-26 (`.68`); upstream PR #48099 open (2026-12-03)                                                                                                                                                   | Upstream PR #48099 (open)                                                                                             | S    | Upstream PR #48099 (open)                  |
 | F4  | Usage indicator in a thread                             | Pill since server .90 (patch 23); reset line as a clock time (app: TestFlight 1040) and on web a sidebar strip and composer ring (patches 28, 34, 35, live .123)                                                                                 | Own file + one mount; Idea #40926                                                                                     | S–M  | Doubtful (feature)                         |
 | F5  | Only Tailscale or LAN, no T3 Connect                    | Done: own push and Live Activities checked on the iPhone (2026-11-26, again 2026-11-27); T3 Connect off by policy since 2026-11-26 18:41                                                                                                         | Fork: host sends push itself                                                                                          | L    | No (new connection method)                 |
 | F6  | Own Apple account, TestFlight                           | Done: own TestFlight builds; latest 202611261732 ("Code", icon B, our names)                                                                                                                                                                     | Fork: `storefront-identity.ts`, `fork/scripts/`                                                                       | S    | No                                         |
@@ -361,7 +365,12 @@ What the Omarchy host needs outside the repository; how to install it is in
   (`apps/mobile/src/features/layout/createWorkspaceStackNavigator.ios.tsx`:590; 25 commits in 30
   days). No unit test: the fix is callback wiring in a native view; before/after captures are the
   proof.
-- Upstream fixed a sibling bug themselves (#36975).
+- Upstream fixed a sibling bug themselves (#36975), and fixed this exact prewarmed/inactive-slot
+  bug on 2026-11-28 in [#45003](https://github.com/pingdotgg/t3code/pull/45003) (`b08cfebf90`,
+  already in our current base `f7a9d6998c`): `V5CardStackView` checks
+  `NativeWorkspaceTabActivityContext` (`isActive() && !headerOnly`) and clears `primaryVisible` on
+  `onDidAppear` for `index > 0`. No upstream PR needed; drop our fork commit `1555a54779` at the
+  next rebase.
 
 ### Testing the app in the simulator
 
@@ -589,15 +598,13 @@ leaves the host.
 - Not used: the earlier `api-request` line. It would show the effort about 2 s sooner, but it is
   an internal request log, and the shared transcript parser drops it. Worth a follow-up if the
   wait for the first reply turns out to matter.
-- Upstream PR (branch `fix/claude-running-subagent-effort` prepared on 2026-12-03, commit
-  `01f0b49b5a` on `upstream/main` `ddc72ec5c9`, pushed to `origin`, worktree
-  `../storefront-code-pr-f3`), as a bug fix: "fix(server): running Claude subagents show their
-  reasoning effort". Adds `onlyIfRunningInRun: subagent.task.runId` and a matching run-id check in
-  the poll loop so a reopened subagent cannot receive a stale effort update. `vp run check:changed`
-  passes (format, lint, knip, graphql, typecheck, 537 tests); the new test fails on `upstream/main`
-  and passes with the fix. Still needs before/after captures of the web hover card (or mobile row)
-  while a Claude Code subagent runs: no effort before, effort after. The adapter is upstream's
-  hottest file (169 commits in 30 days), so rebase onto latest `upstream/main` if opening later.
+- **Upstream PR [#48099](https://github.com/pingdotgg/t3code/pull/48099)** opened on 2026-12-03
+  (branch `fix/claude-running-subagent-effort`, commit `01f0b49b5a` on `upstream/main` `ddc72ec5c9`,
+  pushed to `origin`, worktree `../storefront-code-pr-f3`): "fix(server): running Claude subagents
+  show their reasoning effort". Adds `onlyIfRunningInRun: subagent.task.runId` and a matching
+  run-id check in the poll loop so a reopened subagent cannot receive a stale effort update.
+  `vp run check:changed` passes (format, lint, knip, graphql, typecheck, 537 tests); the new test
+  fails on `upstream/main` and passes with the fix.
 
 ### F4: usage indicator
 
@@ -830,8 +837,9 @@ leaves the host.
 | Usage indicator in a thread (F4) | Existing Ideas [#40926](https://github.com/pingdotgg/t3code/discussions/40926), [#41449](https://github.com/pingdotgg/t3code/discussions/41449)              | Upvote #40926 and add the mobile case (draft for Wouter)                                                                                                                                                                                                                                                                                                                                                                                  |
 | % used / % remaining (N2)        | Existing Ideas [#32499](https://github.com/pingdotgg/t3code/discussions/32499) (15 upvotes), [#30076](https://github.com/pingdotgg/t3code/discussions/30076) | Upvote #32499                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | B2 (composer drag)               | PR [#44030](https://github.com/pingdotgg/t3code/pull/44030) → merged via [#44048](https://github.com/pingdotgg/t3code/pull/44048)                            | Merged into `upstream/main` on 2026-12-03 (`bcf08fe20e`): Julius Marminge picked up our commit (`63eb6fccea`) in #44048, added an iOS regression test (`c4bd66fea7`) and closed #44030 as superseded. Drop fork commit `6e7f9885fe` at the next rebase. Prerelease `pr-evidence-b2` kept so evidence links on #44030 stay live; branch `fix/composer-drag-selects-text` and worktree `t3-495020eb-0ec93e2f9b020eba` removed (2026-12-03). |
-| F3 (running subagent effort)     | Bug fix PR, branch ready (`fix/claude-running-subagent-effort`)                                                                                              | Prepared 2026-12-03 on `upstream/main` (`ddc72ec5c9`, commit `01f0b49b5a`, pushed to `origin`, worktree `../storefront-code-pr-f3`); `check:changed` + 537 tests pass (fails on base, passes on head). Waiting on before/after capture of a real running subagent + Wouter's OK to open.                                                                                                                                                  |
-| B1 (link fix), B3                | PRs, not opened                                                                                                                                              | Waiting for Wouter to confirm them on the iPhone; then prepared like B2 (the B1 tap order stays in the fork: a behavior change).                                                                                                                                                                                                                                                                                                          |
+| F3 (running subagent effort)     | PR [#48099](https://github.com/pingdotgg/t3code/pull/48099)                                                                                                  | Opened 2026-12-03 (branch `fix/claude-running-subagent-effort` on `origin`, commit `01f0b49b5a` on `upstream/main` `ddc72ec5c9`, worktree `../storefront-code-pr-f3`); `check:changed` + 537 tests pass (fails on base, passes on head).                                                                                                                                                                                                  |
+| B1 (Live Activity link fix)      | Bug fix PR, branch ready (`fix/ios-live-activity-tap-opens-thread`)                                                                                          | Prepared 2026-12-03 on `upstream/main` (`ddc72ec5c9`, commit `bde6e81d92`, pushed to `origin`, worktree `../storefront-code-pr-b1`); `check:changed` + 26 tests + React Compiler pass. Simulator before/after screenshots and videos ready in `~/.local/share/storefront-code/evidence/B1/` (the B1 tap order stays in the fork: a behavior change). Waiting on Wouter's OK to upload evidence and open.                                  |
+| B3 (dock over composer)          | Fixed upstream by [#45003](https://github.com/pingdotgg/t3code/pull/45003)                                                                                   | Upstream merged `#45003` (`b08cfebf90`) on 2026-11-28 (already in our base `f7a9d6998c`), covering prewarmed/inactive tab slots plus `onDidAppear` for `index > 0`. No PR needed; drop our fork commit `1555a54779` at the next rebase.                                                                                                                                                                                                   |
 | Live Activity refresh (patch 43) | Bug fix PR, not opened                                                                                                                                       | Agreed on 2026-11-28: once our refresh has proven itself on the iPhone for a few days, a PR for upstream's relay (its 5-minute cron sends an unchanged unfinished card again). Evidence: Wouter's screenshot of rows "Out of date" while their threads waited on subagents. The asleep state stays in the fork (it needs F8).                                                                                                             |
 | B4 (send keeps your place)       | Existing Idea [#38827](https://github.com/pingdotgg/t3code/discussions/38827) (2 upvotes, no maintainer reply)                                               | Decided 2026-11-29: no bug-fix PR (upstream closed #38795 as a feature and #44920 as its duplicate); our rule without a setting proposed in a [comment](https://github.com/pingdotgg/t3code/discussions/38827#discussioncomment-20017380) (2026-11-30, with Wouter's OK)                                                                                                                                                                  |
 
