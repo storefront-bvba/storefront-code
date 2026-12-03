@@ -62,8 +62,11 @@ printf %s "$t" | sha256sum | cut -d' ' -f1    # put this in relay.json
   a `wakeNote` the app shows), and a token `{ "sha256": "<hash>", "role": "host", "hostId": "<id>" }`.
 - To revoke a token, remove its line.
 
-Reload `relay.json` without a restart: `docker compose kill -s HUP relay`. A config that does not
-parse is refused and the old one stays; `docker compose logs relay` says which.
+Reload `relay.json` without a restart: `docker compose exec relay kill -HUP 1`. A config that does not
+parse is refused and the old one stays; `docker compose logs relay` says which. Never use `docker kill`
+or `docker compose kill` for this: Docker then marks the container as manually stopped, so
+`unless-stopped` no longer brings it back after a reboot or a crash (it stayed down after o1's
+maintenance on 2026-12-01). If that happened, `docker compose start relay` clears it.
 
 ## Test
 
