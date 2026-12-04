@@ -23,10 +23,10 @@ const SETTINGS_SEARCH_TERMS = {
     "tailscale",
   ],
   SettingsSleepWake: [
-    msg("sleep", { $context: "settings search keyword" }),
-    msg("wake", { $context: "settings search keyword" }),
-    msg("stay awake", { $context: "settings search keyword" }),
-    msg("suspend", { $context: "settings search keyword" }),
+    msg({ context: "settings search keyword" })`sleep`,
+    msg({ context: "settings search keyword" })`wake`,
+    msg({ context: "settings search keyword" })`stay awake`,
+    msg({ context: "settings search keyword" })`suspend`,
   ],
   SettingsNotifications: [
     msg({ context: "settings search keyword" })`push`,

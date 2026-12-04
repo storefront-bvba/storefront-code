@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { UsageLimitDisplay } from "@t3tools/contracts/settings";
 import { AsyncResult } from "effect/reactivity";
-import { msg, T, useGT, useMessages } from "gt-react-native";
+import { msg, type Msg, T, useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 
 import { AppText as Text } from "../../../../components/ui/AppText";
@@ -13,10 +13,10 @@ import { SettingsSwitchRow } from "../../components/SettingsSwitchRow";
 
 const USAGE_LIMIT_DISPLAY_OPTIONS: ReadonlyArray<{
   readonly value: UsageLimitDisplay;
-  readonly label: string;
+  readonly label: string | Msg;
 }> = [
-  { value: "remaining", label: msg("% left", { $context: "usage limits show the share left" }) },
-  { value: "used", label: msg("% used", { $context: "usage limits show the share used" }) },
+  { value: "remaining", label: msg({ context: "usage limits show the share left" })`% left` },
+  { value: "used", label: msg({ context: "usage limits show the share used" })`% used` },
 ];
 
 export function UsageLimitsAppearanceSection() {
@@ -30,7 +30,7 @@ export function UsageLimitsAppearanceSection() {
 
   return (
     <View className="gap-3">
-      <SettingsSection title={gt("Usage limits")}>
+      <SettingsSection title={gt`Usage limits`}>
         {USAGE_LIMIT_DISPLAY_OPTIONS.map((option, index) => (
           <ListChoiceRow
             key={option.value}
@@ -46,7 +46,7 @@ export function UsageLimitsAppearanceSection() {
         <SettingsSwitchRow
           disabled={!loaded}
           icon="chart.bar.xaxis"
-          label={gt("Show in threads")}
+          label={gt`Show in threads`}
           value={inThreads}
           onValueChange={(value) => {
             void savePreferences({ threadUsageIndicatorEnabled: value });

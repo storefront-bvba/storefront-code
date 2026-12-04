@@ -47,14 +47,14 @@ function useIndicator(usage: ThreadUsage) {
   const gt = useGT();
   const navigate = useNavigate();
   const open = () => (usage.open ? usage.open() : void navigate({ to: "/usage" }));
-  const label = gt("Usage limits: {windows}", {
+  const label = gt`Usage limits: ${{
     windows: usage.windows
       .map((window) => {
         const reset = resetText(window, display, now, m);
         return `${window.label} ${limitPercentText(window.remainingPercent, display, m)}${reset ? `, ${reset}` : ""}`;
       })
       .join("; "),
-  });
+  }}`;
   return { display, now, m, open, label };
 }
 

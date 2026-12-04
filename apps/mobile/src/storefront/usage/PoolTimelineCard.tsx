@@ -84,10 +84,9 @@ export function PoolTimelineCard({
                 {afterNextReset.usedPercent}%
               </Text>
               <Text className="text-sm tabular-nums text-foreground-muted">
-                {gt("in {countdown}", {
-                  countdown: countdownText(afterNextReset.at - now, m),
-                  $context: "how much of the pool is used once its next reset has happened",
-                })}
+                {gt({
+                  context: "how much of the pool is used once its next reset has happened",
+                })`in ${{ countdown: countdownText(afterNextReset.at - now, m) }}`}
               </Text>
             </View>
           ) : null}
@@ -100,11 +99,7 @@ export function PoolTimelineCard({
               tintColorClassName="accent-warning-foreground"
             />
             <Text className="min-w-0 flex-1 text-sm font-t3-medium text-foreground">
-              {gt("{account} resets in {countdown} with {left}% still unused", {
-                account: compactAccountName(accountName(expiring.account)),
-                countdown: countdownText(expiring.account.resetAt! - now, m),
-                left: expiring.leftPercent,
-              })}
+              {gt`${{ account: compactAccountName(accountName(expiring.account)) }} resets in ${{ countdown: countdownText(expiring.account.resetAt! - now, m) }} with ${{ left: expiring.leftPercent }}% still unused`}
             </Text>
           </View>
         ) : null}
@@ -209,11 +204,8 @@ function Meter({ timeline, now, colorOf, onOpenAccount, gt, m }: MeterProps) {
               <Fragment key={account.member.account.key}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={gt("{account} resets in {countdown}", {
-                    account: accountName(account),
-                    countdown: countdownText(account.resetAt! - now, m),
-                  })}
-                  accessibilityHint={gt("Show account details")}
+                  accessibilityLabel={gt`${{ account: accountName(account) }} resets in ${{ countdown: countdownText(account.resetAt! - now, m) }}`}
+                  accessibilityHint={gt`Show account details`}
                   onPress={() => open(account)}
                   className="absolute right-2.5 left-0 items-end justify-center active:opacity-60"
                   style={{ top, height: LABEL_HEIGHT }}
@@ -310,12 +302,11 @@ function Meter({ timeline, now, colorOf, onOpenAccount, gt, m }: MeterProps) {
         </View>
         <View
           accessibilityRole="image"
-          accessibilityLabel={gt("Pool {used}% used: {accounts}", {
-            used: timeline.usedPercent,
+          accessibilityLabel={gt`Pool ${{ used: timeline.usedPercent }}% used: ${{
             accounts: timeline.accounts
               .map((account) => `${accountName(account)} ${percentText(account.usedPercent)}`)
               .join(", "),
-          })}
+          }}`}
           className="flex-col-reverse items-center gap-0.5"
           style={{ width: BAR_WIDTH, marginLeft: 3, height }}
         >
@@ -338,10 +329,7 @@ function Meter({ timeline, now, colorOf, onOpenAccount, gt, m }: MeterProps) {
                   <Pressable
                     key={account.member.account.key}
                     accessibilityRole="button"
-                    accessibilityLabel={gt("{account}: {left}% left", {
-                      account: accountName(account),
-                      left: Math.round(100 - account.usedPercent),
-                    })}
+                    accessibilityLabel={gt`${{ account: accountName(account) }}: ${{ left: Math.round(100 - account.usedPercent) }}% left`}
                     onPress={() => open(account)}
                     className="min-h-0 w-full"
                     style={{
@@ -378,7 +366,7 @@ function Meter({ timeline, now, colorOf, onOpenAccount, gt, m }: MeterProps) {
           className="text-center text-xs text-foreground-muted"
           style={{ width: RULER_WIDTH, marginRight: BAR_WIDTH + 3 + SCALE_WIDTH }}
         >
-          {gt("now", { $context: "start of the usage timeline" })}
+          {gt({ context: "start of the usage timeline" })`now`}
         </Text>
       </View>
     </View>
@@ -403,11 +391,8 @@ function UsedSegment({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={gt("{account}: {used}% used", {
-        account: accountName(account),
-        used: Math.round(account.usedPercent),
-      })}
-      accessibilityHint={gt("Show account details")}
+      accessibilityLabel={gt`${{ account: accountName(account) }}: ${{ used: Math.round(account.usedPercent) }}% used`}
+      accessibilityHint={gt`Show account details`}
       onPress={onPress}
       className="items-center justify-center rounded active:opacity-80"
       style={{
@@ -464,7 +449,7 @@ function NewSessionsChip({ gt }: { readonly gt: Gt }) {
   return (
     <View className="rounded-full bg-subtle px-2">
       <Text numberOfLines={1} className="text-[11px] leading-4 text-foreground">
-        {gt("new sessions", { $context: "the account a hub sends new sessions to" })}
+        {gt({ context: "the account a hub sends new sessions to" })`new sessions`}
       </Text>
     </View>
   );
@@ -489,18 +474,17 @@ function AccountRow({
   const credits = limits.resetCredits?.availableCount ?? 0;
   const details = [
     plan,
-    gt("{used}% used", { used: Math.round(account.usedPercent) }),
+    gt`${{ used: Math.round(account.usedPercent) }}% used`,
     account.resetAt === null
-      ? gt("reset unknown")
-      : gt("resets {when}", {
+      ? gt`reset unknown`
+      : gt({ context: "when a usage window resets" })`resets ${{
           when: resetTimeText(account.resetAt, now, undefined, m),
-          $context: "when a usage window resets",
-        }),
+        }}`,
   ].filter(Boolean);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint={gt("Show account details")}
+      accessibilityHint={gt`Show account details`}
       onPress={() => onOpenAccount(account.member.account)}
       className="min-h-[44px] justify-center gap-0.5 py-1 active:opacity-60"
     >

@@ -180,7 +180,7 @@ export function SleepWakeScreen() {
   );
 
   return (
-    <SettingsScreen title={gt("Sleep & wake")}>
+    <SettingsScreen title={gt`Sleep & wake`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}

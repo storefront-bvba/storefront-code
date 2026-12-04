@@ -6,9 +6,8 @@ module.exports = function (api) {
     // GT's plugins run before the preset's compiler. The first hashes each message at build time,
     // which Hermes is slow to do on a phone. The second turns tagged templates into calls: React
     // Compiler skips a component that holds a tagged template with a value in it.
-    plugins: [precomputeMessages, lowerTaggedTemplates],
-    presets: [["babel-preset-expo", { unstable_transformImportMeta: true }]],
     // Storefront Code (fork): "T3 Code" becomes "Storefront Code" in the app's strings.
-    plugins: ["./storefront-names.babel.cjs"],
+    plugins: [precomputeMessages, lowerTaggedTemplates, "./storefront-names.babel.cjs"],
+    presets: [["babel-preset-expo", { unstable_transformImportMeta: true }]],
   };
 };

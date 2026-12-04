@@ -81,15 +81,15 @@ export function ThreadUsageIndicator(props: {
       <GlassSurface style={{ borderRadius: reset ? 14 : 999 }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${gt("Usage limits: {windows}", {
+          accessibilityLabel={`${gt`Usage limits: ${{
             windows: windows
               .map(
                 (window) =>
                   `${window.label} ${limitPercentText(window.remainingPercent, display, m)}`,
               )
               .join(", "),
-          })}${reset ? `, ${reset}` : ""}`}
-          accessibilityHint={gt("Shows this thread's usage limits")}
+          }}`}${reset ? `, ${reset}` : ""}`}
+          accessibilityHint={gt`Shows this thread's usage limits`}
           hitSlop={6}
           onPress={open}
           className={`${reset ? "py-1" : "h-7"} justify-center px-2.5 active:opacity-60`}

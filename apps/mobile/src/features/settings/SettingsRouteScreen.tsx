@@ -146,7 +146,7 @@ function ConfiguredSettingsRouteScreen() {
         {
           id: "SettingsSleepWake",
           icon: "moon",
-          label: gt("Sleep & wake"),
+          label: gt`Sleep & wake`,
           target: "SettingsSleepWake",
         },
       ]}
@@ -171,7 +171,7 @@ function LocalSettingsRouteScreen() {
         {
           id: "SettingsSleepWake",
           icon: "moon",
-          label: gt("Sleep & wake"),
+          label: gt`Sleep & wake`,
           target: "SettingsSleepWake",
         },
       ]}

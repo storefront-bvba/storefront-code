@@ -128,11 +128,11 @@ export function HostPushNotificationsScreen() {
     refreshHosts();
     if (result._tag === "Success" && result.value.type === "denied" && !result.value.canAskAgain) {
       Dialog.alert(
-        gt("Notifications disabled"),
-        gt("Notifications were denied for this app. Open Settings to enable them."),
+        gt`Notifications disabled`,
+        gt`Notifications were denied for this app. Open Settings to enable them.`,
         [
-          { text: gt("Cancel"), style: "cancel" },
-          { text: gt("Open Settings"), onPress: () => void Linking.openSettings() },
+          { text: gt`Cancel`, style: "cancel" },
+          { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
         ],
       );
     }
@@ -159,7 +159,7 @@ export function HostPushNotificationsScreen() {
     );
     setBusy(false);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      Dialog.alert(gt("Live Activities unavailable"), "No host took the new setting. Try again.");
+      Dialog.alert(gt`Live Activities unavailable`, "No host took the new setting. Try again.");
     }
     refreshHosts();
   };
@@ -181,7 +181,7 @@ export function HostPushNotificationsScreen() {
   };
 
   return (
-    <SettingsScreen title={gt("Notifications")}>
+    <SettingsScreen title={gt`Notifications`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -189,10 +189,10 @@ export function HostPushNotificationsScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <SettingsSection title={gt("Agent activity")}>
+        <SettingsSection title={gt`Agent activity`}>
           <SettingsSwitchRow
             icon="bell.badge"
-            label={gt("Device Notifications")}
+            label={gt`Device Notifications`}
             disabled={Platform.OS !== "ios" || permission === "checking"}
             subtitle="Sent by your hosts straight to Apple"
             value={permission === "enabled" && notificationsReady}
@@ -202,20 +202,20 @@ export function HostPushNotificationsScreen() {
                 return;
               }
               Dialog.alert(
-                gt("Disable notifications"),
-                gt("Open system Settings to disable notifications for {product}.", {
+                gt`Disable notifications`,
+                gt`Open system Settings to disable notifications for ${{
                   product: "Storefront Code",
-                }),
+                }}.`,
                 [
-                  { text: gt("Cancel"), style: "cancel" },
-                  { text: gt("Open Settings"), onPress: () => void Linking.openSettings() },
+                  { text: gt`Cancel`, style: "cancel" },
+                  { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
                 ],
               );
             }}
           />
           <SettingsSwitchRow
             icon="bolt.circle"
-            label={gt("Live Activity Updates")}
+            label={gt`Live Activity Updates`}
             disabled={Platform.OS !== "ios" || busy}
             subtitle="Fed by the first host below"
             value={liveActivitiesEnabled}

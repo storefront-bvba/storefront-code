@@ -14,7 +14,7 @@ import {
   timelineBandLabel,
   timelineSpanText,
 } from "@t3tools/shared/usageLimitsDisplay";
-import { T, useGT, useMessages } from "gt-react";
+import { part, plural, T, useGT, useMessages } from "gt-react";
 import { AlertTriangleIcon, ChevronRightIcon, TicketIcon } from "lucide-react";
 import {
   type ComponentType,
@@ -124,10 +124,9 @@ export function PoolTimelineCard({
                 {afterNextReset.usedPercent}%
               </span>
               <span className="text-sm text-muted-foreground tabular-nums">
-                {gt("in {countdown}", {
-                  countdown: countdownText(afterNextReset.at - now, m),
-                  $context: "how much of the pool is used once its next reset has happened",
-                })}
+                {gt({
+                  context: "how much of the pool is used once its next reset has happened",
+                })`in ${{ countdown: countdownText(afterNextReset.at - now, m) }}`}
               </span>
             </span>
           ) : null}
@@ -135,11 +134,7 @@ export function PoolTimelineCard({
         {expiring ? (
           <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
             <AlertTriangleIcon className="size-4 shrink-0 text-warning" aria-hidden />
-            {gt("{account} resets in {countdown} with {left}% still unused", {
-              account: compactAccountName(accountName(expiring.account)),
-              countdown: countdownText(expiring.account.resetAt! - now, m),
-              left: expiring.leftPercent,
-            })}
+            {gt`${{ account: compactAccountName(accountName(expiring.account)) }} resets in ${{ countdown: countdownText(expiring.account.resetAt! - now, m) }} with ${{ left: expiring.leftPercent }}% still unused`}
           </span>
         ) : null}
         {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
@@ -165,12 +160,11 @@ interface MeterProps {
 }
 
 function barLabel(timeline: PoolTimeline, gt: Gt) {
-  return gt("Pool {used}% used: {accounts}", {
-    used: timeline.usedPercent,
+  return gt`Pool ${{ used: timeline.usedPercent }}% used: ${{
     accounts: timeline.accounts
       .map((account) => `${accountName(account)} ${percentText(account.usedPercent)}`)
       .join(", "),
-  });
+  }}`;
 }
 
 function UsedSegments({
@@ -196,10 +190,7 @@ function UsedSegments({
         render={
           <button
             type="button"
-            aria-label={gt("{account}: {used}% used", {
-              account: accountName(account),
-              used: Math.round(account.usedPercent),
-            })}
+            aria-label={gt`${{ account: accountName(account) }}: ${{ used: Math.round(account.usedPercent) }}% used`}
             className={cn(
               SERIES_CLASS,
               FOCUS,
@@ -259,10 +250,7 @@ function FreeTrack({
             render={
               <button
                 type="button"
-                aria-label={gt("{account}: {left}% left", {
-                  account: accountName(account),
-                  left: Math.round(100 - account.usedPercent),
-                })}
+                aria-label={gt`${{ account: accountName(account) }}: ${{ left: Math.round(100 - account.usedPercent) }}% left`}
                 className={cn(
                   SERIES_CLASS,
                   FOCUS,
@@ -313,10 +301,7 @@ function ResetDot({
       render={
         <button
           type="button"
-          aria-label={gt("{account} resets in {countdown}", {
-            account: accountName(account),
-            countdown: countdownText(account.resetAt! - now, m),
-          })}
+          aria-label={gt`${{ account: accountName(account) }} resets in ${{ countdown: countdownText(account.resetAt! - now, m) }}`}
           className={cn(
             SERIES_CLASS,
             FOCUS,
@@ -419,8 +404,8 @@ function HorizontalMeter({ timeline, now, width, trigger, gt, m }: MeterProps & 
               >
                 {band.first
                   ? timeline.unit === "hour"
-                    ? gt("now", { $context: "start of the usage timeline" })
-                    : gt("today", { $context: "first day of the usage timeline" })
+                    ? gt({ context: "start of the usage timeline" })`now`
+                    : gt({ context: "first day of the usage timeline" })`today`
                   : timelineBandLabel(band, timeline.unit)}
               </span>
             )}
@@ -607,7 +592,7 @@ function VerticalMeter({ timeline, now, trigger, gt, m }: MeterProps) {
         <EdgeScale timeline={timeline} vertical />
       </div>
       <span className="col-start-2 row-start-3 text-center text-2xs leading-4 text-muted-foreground">
-        {gt("now", { $context: "start of the usage timeline" })}
+        {gt({ context: "start of the usage timeline" })`now`}
       </span>
     </div>
   );
@@ -621,7 +606,7 @@ function NewSessionsChip({ gt }: { readonly gt: Gt }) {
         TRACK_BG,
       )}
     >
-      {gt("new sessions", { $context: "the account a hub sends new sessions to" })}
+      {gt({ context: "the account a hub sends new sessions to" })`new sessions`}
     </span>
   );
 }
@@ -669,15 +654,14 @@ function AccountList({ timeline, now, trigger, gt, m }: MeterProps) {
                 </span>
                 <span className="text-muted-foreground">{account.member.account.plan ?? ""}</span>
                 <span className="text-muted-foreground tabular-nums sm:text-end">
-                  {gt("{used}% used", { used: Math.round(account.usedPercent) })}
+                  {gt`${{ used: Math.round(account.usedPercent) }}% used`}
                 </span>
                 <span className="text-muted-foreground tabular-nums">
                   {account.resetAt === null
-                    ? gt("reset unknown")
-                    : gt("resets {when}", {
+                    ? gt`reset unknown`
+                    : gt({ context: "when a usage window resets" })`resets ${{
                         when: resetTimeText(account.resetAt, now, undefined, m),
-                        $context: "when a usage window resets",
-                      })}
+                      }}`}
                 </span>
                 <span className="flex items-center gap-2">
                   {account.newSessions ? <NewSessionsChip gt={gt} /> : null}
@@ -686,10 +670,13 @@ function AccountList({ timeline, now, trigger, gt, m }: MeterProps) {
                       <TicketIcon className="size-3" aria-hidden />
                       {credits}
                       <span className="sr-only">
-                        {gt(
-                          "{count, plural, one {{count} reset credit banked} other {{count} reset credits banked}}",
+                        {gt`${plural(
                           { count: credits },
-                        )}
+                          {
+                            one: part`${{ count: credits }} reset credit banked`,
+                            other: part`${{ count: credits }} reset credits banked`,
+                          },
+                        )}`}
                       </span>
                     </span>
                   ) : null}
