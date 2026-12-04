@@ -26,7 +26,6 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 
-type Gt = ReturnType<typeof useGT>;
 type Messages = ReturnType<typeof useMessages>;
 
 const RULER_WIDTH = 56;
@@ -105,14 +104,7 @@ export function PoolTimelineCard({
         ) : null}
         {description ? <Text className="text-xs text-foreground-muted">{description}</Text> : null}
       </View>
-      <Meter
-        timeline={timeline}
-        now={now}
-        colorOf={colorOf}
-        onOpenAccount={onOpenAccount}
-        gt={gt}
-        m={m}
-      />
+      <Meter timeline={timeline} now={now} colorOf={colorOf} onOpenAccount={onOpenAccount} m={m} />
       <View>
         <Pressable
           accessibilityRole="button"
@@ -143,7 +135,6 @@ export function PoolTimelineCard({
                 color={colorOf(account)}
                 now={now}
                 onOpenAccount={onOpenAccount}
-                gt={gt}
                 m={m}
               />
             ))
@@ -158,11 +149,11 @@ interface MeterProps {
   readonly now: number;
   readonly colorOf: (account: PoolTimelineAccount) => string;
   readonly onOpenAccount: (account: LimitAccount) => void;
-  readonly gt: Gt;
   readonly m: Messages;
 }
 
-function Meter({ timeline, now, colorOf, onOpenAccount, gt, m }: MeterProps) {
+function Meter({ timeline, now, colorOf, onOpenAccount, m }: MeterProps) {
+  const gt = useGT();
   const { height: windowHeight } = useWindowDimensions();
   const height = Math.round(Math.min(440, Math.max(260, windowHeight * 0.55)));
   const yOf = (x: number) => (1 - x) * height;
@@ -217,7 +208,7 @@ function Meter({ timeline, now, colorOf, onOpenAccount, gt, m }: MeterProps) {
                     <Text className="text-xs tabular-nums text-foreground-muted">
                       {countdownText(account.resetAt! - now, m)}
                     </Text>
-                    {account.newSessions ? <NewSessionsChip gt={gt} /> : null}
+                    {account.newSessions ? <NewSessionsChip /> : null}
                   </View>
                 </Pressable>
                 <View
@@ -318,7 +309,6 @@ function Meter({ timeline, now, colorOf, onOpenAccount, gt, m }: MeterProps) {
                 color={colorOf(account)}
                 size={Math.max(2, (account.used * height) / 100 - 2)}
                 onPress={() => open(account)}
-                gt={gt}
               />
             ),
           )}
@@ -378,14 +368,13 @@ function UsedSegment({
   color,
   size,
   onPress,
-  gt,
 }: {
   readonly account: PoolTimelineAccount;
   readonly color: string;
   readonly size: number;
   readonly onPress: () => void;
-  readonly gt: Gt;
 }) {
+  const gt = useGT();
   const patternId = useId().replace(/:/g, "");
   const width = account.newSessions ? BAR_WIDTH + 10 : BAR_WIDTH;
   return (
@@ -445,7 +434,8 @@ function UsedSegment({
   );
 }
 
-function NewSessionsChip({ gt }: { readonly gt: Gt }) {
+function NewSessionsChip() {
+  const gt = useGT();
   return (
     <View className="rounded-full bg-subtle px-2">
       <Text numberOfLines={1} className="text-[11px] leading-4 text-foreground">
@@ -460,16 +450,15 @@ function AccountRow({
   color,
   now,
   onOpenAccount,
-  gt,
   m,
 }: {
   readonly account: PoolTimelineAccount;
   readonly color: string;
   readonly now: number;
   readonly onOpenAccount: (account: LimitAccount) => void;
-  readonly gt: Gt;
   readonly m: Messages;
 }) {
+  const gt = useGT();
   const { plan, limits } = account.member.account;
   const credits = limits.resetCredits?.availableCount ?? 0;
   const details = [
@@ -493,7 +482,7 @@ function AccountRow({
         <Text numberOfLines={1} className="min-w-0 shrink text-sm font-t3-bold text-foreground">
           {accountName(account)}
         </Text>
-        {account.newSessions ? <NewSessionsChip gt={gt} /> : null}
+        {account.newSessions ? <NewSessionsChip /> : null}
         {credits ? (
           <View className="flex-row items-center gap-0.5">
             <SymbolView name="ticket" size={13} tintColorClassName="accent-icon" />

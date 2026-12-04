@@ -39,7 +39,6 @@ export type PoolTimelineTrigger = ComponentType<{
   readonly children?: ReactNode;
 }>;
 
-type Gt = ReturnType<typeof useGT>;
 type Messages = ReturnType<typeof useMessages>;
 
 const VERTICAL_BELOW_PX = 560;
@@ -102,7 +101,7 @@ export function PoolTimelineCard({
   const gt = useGT();
   const m = useMessages();
   const { afterNextReset, expiring } = timeline;
-  const meter = { timeline, now, trigger, gt, m };
+  const meter = { timeline, now, trigger, m };
   return (
     <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border/60 bg-card p-4">
       <div className="flex flex-col gap-1">
@@ -155,11 +154,11 @@ interface MeterProps {
   readonly timeline: PoolTimeline;
   readonly now: number;
   readonly trigger: PoolTimelineTrigger;
-  readonly gt: Gt;
   readonly m: Messages;
 }
 
-function barLabel(timeline: PoolTimeline, gt: Gt) {
+function useBarLabel(timeline: PoolTimeline) {
+  const gt = useGT();
   return gt`Pool ${{ used: timeline.usedPercent }}% used: ${{
     accounts: timeline.accounts
       .map((account) => `${accountName(account)} ${percentText(account.usedPercent)}`)
@@ -170,14 +169,14 @@ function barLabel(timeline: PoolTimeline, gt: Gt) {
 function UsedSegments({
   timeline,
   trigger,
-  gt,
   vertical,
   fits,
-}: Pick<MeterProps, "timeline" | "trigger" | "gt"> & {
+}: Pick<MeterProps, "timeline" | "trigger"> & {
   readonly vertical: boolean;
   /** Whether the account's own percentage fits inside its segment. */
   readonly fits: (account: PoolTimelineAccount) => boolean;
 }) {
+  const gt = useGT();
   const Trigger = trigger;
   return timeline.accounts.map((account) => {
     if (account.used <= 0) return null;
@@ -228,9 +227,9 @@ function UsedSegments({
 function FreeTrack({
   timeline,
   trigger,
-  gt,
   vertical,
-}: Pick<MeterProps, "timeline" | "trigger" | "gt"> & { readonly vertical: boolean }) {
+}: Pick<MeterProps, "timeline" | "trigger"> & { readonly vertical: boolean }) {
+  const gt = useGT();
   if (timeline.accounts.reduce((sum, account) => sum + account.used, 0) >= 99.95) return null;
   const Trigger = trigger;
   return (
@@ -284,15 +283,15 @@ function ResetDot({
   account,
   now,
   trigger,
-  gt,
   m,
   style,
   className,
-}: Pick<MeterProps, "now" | "trigger" | "gt" | "m"> & {
+}: Pick<MeterProps, "now" | "trigger" | "m"> & {
   readonly account: PoolTimelineAccount;
   readonly style: CSSProperties;
   readonly className: string;
 }) {
+  const gt = useGT();
   const Trigger = trigger;
   return (
     <Trigger
@@ -346,7 +345,9 @@ function EdgeScale({
   ));
 }
 
-function HorizontalMeter({ timeline, now, width, trigger, gt, m }: MeterProps & { width: number }) {
+function HorizontalMeter({ timeline, now, width, trigger, m }: MeterProps & { width: number }) {
+  const gt = useGT();
+  const barAriaLabel = useBarLabel(timeline);
   const rows: number[] = [];
   const labels = timeline.accounts
     .filter((account) => account.resetX !== null)
@@ -425,7 +426,6 @@ function HorizontalMeter({ timeline, now, width, trigger, gt, m }: MeterProps & 
               account={account}
               now={now}
               trigger={trigger}
-              gt={gt}
               m={m}
               className="top-4 -ms-2.25"
               style={{ left: `${account.resetX! * 100}%` }}
@@ -435,19 +435,18 @@ function HorizontalMeter({ timeline, now, width, trigger, gt, m }: MeterProps & 
       </div>
       <div
         role="img"
-        aria-label={barLabel(timeline, gt)}
+        aria-label={barAriaLabel}
         className="mt-[7px] mb-1 flex h-[38px] items-center gap-0.5"
       >
         <UsedSegments
           timeline={timeline}
           trigger={trigger}
-          gt={gt}
           vertical={false}
           fits={(account) =>
             labelWidth(percentText(account.usedPercent)) <= (account.used * width) / 100 - 2
           }
         />
-        <FreeTrack timeline={timeline} trigger={trigger} gt={gt} vertical={false} />
+        <FreeTrack timeline={timeline} trigger={trigger} vertical={false} />
       </div>
       <div className="relative h-4.5 text-2xs text-muted-foreground tabular-nums" aria-hidden>
         <EdgeScale timeline={timeline} vertical={false} />
@@ -457,7 +456,9 @@ function HorizontalMeter({ timeline, now, width, trigger, gt, m }: MeterProps & 
 }
 
 /** The same meter turned a quarter, for narrow screens: now at the bottom, the bar filling up. */
-function VerticalMeter({ timeline, now, trigger, gt, m }: MeterProps) {
+function VerticalMeter({ timeline, now, trigger, m }: MeterProps) {
+  const gt = useGT();
+  const barAriaLabel = useBarLabel(timeline);
   const height = VERTICAL_HEIGHT_PX;
   const yOf = (x: number) => (1 - x) * height;
   const Trigger = trigger;
@@ -505,7 +506,7 @@ function VerticalMeter({ timeline, now, trigger, gt, m }: MeterProps) {
                 </span>
                 <span className="flex flex-wrap items-center justify-end gap-x-1.5 text-muted-foreground tabular-nums">
                   {countdownText(account.resetAt! - now, m)}
-                  {account.newSessions ? <NewSessionsChip gt={gt} /> : null}
+                  {account.newSessions ? <NewSessionsChip /> : null}
                 </span>
               </Trigger>
               <span
@@ -561,7 +562,6 @@ function VerticalMeter({ timeline, now, trigger, gt, m }: MeterProps) {
               account={account}
               now={now}
               trigger={trigger}
-              gt={gt}
               m={m}
               className="end-0 -mt-2.25"
               style={{ top: y }}
@@ -571,18 +571,17 @@ function VerticalMeter({ timeline, now, trigger, gt, m }: MeterProps) {
       </div>
       <div
         role="img"
-        aria-label={barLabel(timeline, gt)}
+        aria-label={barAriaLabel}
         className="col-start-3 row-start-2 ms-[3px] flex flex-col-reverse items-center gap-0.5"
         style={{ height }}
       >
         <UsedSegments
           timeline={timeline}
           trigger={trigger}
-          gt={gt}
           vertical
           fits={(account) => (account.used * height) / 100 - 2 >= 16}
         />
-        <FreeTrack timeline={timeline} trigger={trigger} gt={gt} vertical />
+        <FreeTrack timeline={timeline} trigger={trigger} vertical />
       </div>
       <div
         className="relative col-start-4 row-start-2 text-2xs text-muted-foreground tabular-nums"
@@ -598,7 +597,8 @@ function VerticalMeter({ timeline, now, trigger, gt, m }: MeterProps) {
   );
 }
 
-function NewSessionsChip({ gt }: { readonly gt: Gt }) {
+function NewSessionsChip() {
+  const gt = useGT();
   return (
     <span
       className={cn(
@@ -612,7 +612,8 @@ function NewSessionsChip({ gt }: { readonly gt: Gt }) {
 }
 
 /** Every account in a line: name, plan, use, when it resets. Collapsed, as on the status page. */
-function AccountList({ timeline, now, trigger, gt, m }: MeterProps) {
+function AccountList({ timeline, now, trigger, m }: MeterProps) {
+  const gt = useGT();
   const Trigger = trigger;
   return (
     <Collapsible>
@@ -664,7 +665,7 @@ function AccountList({ timeline, now, trigger, gt, m }: MeterProps) {
                       }}`}
                 </span>
                 <span className="flex items-center gap-2">
-                  {account.newSessions ? <NewSessionsChip gt={gt} /> : null}
+                  {account.newSessions ? <NewSessionsChip /> : null}
                   {credits ? (
                     <span className="inline-flex items-center gap-0.5 font-semibold text-foreground">
                       <TicketIcon className="size-3" aria-hidden />
