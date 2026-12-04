@@ -266,3 +266,29 @@ describe("resetTimeText", () => {
     expect(resetTimeText(local(14, 18), now, "en")).toMatch(/Mon.*14.*18:00/);
   });
 });
+
+describe("threadLimitWindows for Antigravity", () => {
+  const limits = {
+    kind: "instance" as const,
+    limits: {
+      checkedAt: "2026-09-03T12:00:00.000Z",
+      windows: [
+        { id: "gemini-5h", kind: "session", label: "Gemini · 5-hour", usedPercent: 30 },
+        { id: "gemini-weekly", kind: "weekly", label: "Gemini · Weekly", usedPercent: 10 },
+        { id: "3p-5h", kind: "session", label: "Claude / GPT · 5-hour", usedPercent: 80 },
+        { id: "3p-weekly", kind: "weekly", label: "Claude / GPT · Weekly", usedPercent: 50 },
+      ],
+    },
+  } as const;
+
+  it("shows only Gemini windows for Gemini models and 3p windows for Claude/GPT models", () => {
+    expect(threadLimitWindows(limits, "gemini-4-neon", now).map((w) => w.key)).toEqual([
+      "session:gemini-5h",
+      "weekly:gemini-weekly",
+    ]);
+    expect(threadLimitWindows(limits, "claude-opus-5-5", now).map((w) => w.key)).toEqual([
+      "session:3p-5h",
+      "weekly:3p-weekly",
+    ]);
+  });
+});

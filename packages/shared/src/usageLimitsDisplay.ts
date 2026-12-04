@@ -7,8 +7,7 @@ import {
   type UsageLimitSourceSnapshots,
 } from "@t3tools/contracts";
 import type { UsageLimitDisplay } from "@t3tools/contracts/settings";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, type M } from "gt-i18n";
 
 import {
   collectLimitAccounts,
@@ -41,33 +40,33 @@ export function shownPercent(remaining: number, display: UsageLimitDisplay): num
 export function limitPercentText(
   remaining: number,
   display: UsageLimitDisplay,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   return display === "used"
-    ? resolve(msg("{used}% used", { used: 100 - remaining }))
-    : resolve(msg("{remaining}% left", { remaining }));
+    ? resolve(msg`${{ used: 100 - remaining }}% used`)
+    : resolve(msg`${{ remaining }}% left`);
 }
 
 /** How much of the window's time is left, or has passed when limits read as used. */
 export function limitWindowTimeText(
   timeLeft: number,
   display: UsageLimitDisplay,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   return display === "used"
-    ? resolve(msg("{elapsed}% of the window passed", { elapsed: 100 - timeLeft }))
-    : resolve(msg("{timeLeft}% of the window left", { timeLeft }));
+    ? resolve(msg`${{ elapsed: 100 - timeLeft }}% of the window passed`)
+    : resolve(msg`${{ timeLeft }}% of the window left`);
 }
 
 /** Where even spending would stand by now. */
 export function limitEvenPaceText(
   timeLeft: number,
   display: UsageLimitDisplay,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   return display === "used"
-    ? resolve(msg("{elapsed}% used by now", { elapsed: 100 - timeLeft }))
-    : resolve(msg("{timeLeft}% left by now", { timeLeft }));
+    ? resolve(msg`${{ elapsed: 100 - timeLeft }}% used by now`)
+    : resolve(msg`${{ timeLeft }}% left by now`);
 }
 
 /** A limit's quota and time, as one line. */
@@ -75,17 +74,14 @@ export function limitPercentWithTimeText(
   remaining: number,
   timeLeft: number | null,
   display: UsageLimitDisplay,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   if (timeLeft === null) return limitPercentText(remaining, display, resolve);
   return display === "used"
     ? resolve(
-        msg("{used}% used · {elapsed}% of the window passed", {
-          used: 100 - remaining,
-          elapsed: 100 - timeLeft,
-        }),
+        msg`${{ used: 100 - remaining }}% used · ${{ elapsed: 100 - timeLeft }}% of the window passed`,
       )
-    : resolve(msg("{remaining}% left · {timeLeft}% of the window left", { remaining, timeLeft }));
+    : resolve(msg`${{ remaining }}% left · ${{ timeLeft }}% of the window left`);
 }
 
 /** A limit window read aloud: its label, quota, time and reset. */
@@ -97,51 +93,33 @@ export function limitWindowSummary(
     readonly resetsIn: string | null;
   },
   display: UsageLimitDisplay,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   const { label, remaining, timeLeft, resetsIn } = input;
   if (display === "used") {
     const used = 100 - remaining;
     if (timeLeft === null) {
       return resetsIn
-        ? resolve(msg("{label}: {used}% used, {resetsIn}", { label, used, resetsIn }))
-        : resolve(msg("{label}: {used}% used", { label, used }));
+        ? resolve(msg`${{ label }}: ${{ used }}% used, ${{ resetsIn }}`)
+        : resolve(msg`${{ label }}: ${{ used }}% used`);
     }
     const elapsed = 100 - timeLeft;
     return resetsIn
       ? resolve(
-          msg("{label}: {used}% used, {elapsed}% of the window passed, {resetsIn}", {
-            label,
-            used,
-            elapsed,
-            resetsIn,
-          }),
+          msg`${{ label }}: ${{ used }}% used, ${{ elapsed }}% of the window passed, ${{ resetsIn }}`,
         )
-      : resolve(
-          msg("{label}: {used}% used, {elapsed}% of the window passed", { label, used, elapsed }),
-        );
+      : resolve(msg`${{ label }}: ${{ used }}% used, ${{ elapsed }}% of the window passed`);
   }
   if (timeLeft === null) {
     return resetsIn
-      ? resolve(msg("{label}: {remaining}% left, {resetsIn}", { label, remaining, resetsIn }))
-      : resolve(msg("{label}: {remaining}% left", { label, remaining }));
+      ? resolve(msg`${{ label }}: ${{ remaining }}% left, ${{ resetsIn }}`)
+      : resolve(msg`${{ label }}: ${{ remaining }}% left`);
   }
   return resetsIn
     ? resolve(
-        msg("{label}: {remaining}% left, {timeLeft}% of the window left, {resetsIn}", {
-          label,
-          remaining,
-          timeLeft,
-          resetsIn,
-        }),
+        msg`${{ label }}: ${{ remaining }}% left, ${{ timeLeft }}% of the window left, ${{ resetsIn }}`,
       )
-    : resolve(
-        msg("{label}: {remaining}% left, {timeLeft}% of the window left", {
-          label,
-          remaining,
-          timeLeft,
-        }),
-      );
+    : resolve(msg`${{ label }}: ${{ remaining }}% left, ${{ timeLeft }}% of the window left`);
 }
 
 /**
@@ -344,28 +322,28 @@ export function timelineBandLabel(
  * Time until a reset, as the timeline counts it: "2d 4h", "5h 20m", "12m". Storefront Code (fork):
  * Wouter wants the Expiring First countdown here (2026-11-29), unlike the clock times elsewhere.
  */
-export function countdownText(ms: number, resolve: MFunctionType = mFallback): string {
+export function countdownText(ms: number, resolve: M = mFallback): string {
   const minutes = Math.max(0, Math.round(ms / MINUTE_MS));
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
   if (days > 0) {
     return hours % 24
-      ? resolve(msg("{days}d {hours}h", { days, hours: hours % 24 }))
-      : resolve(msg("{days}d", { days }));
+      ? resolve(msg`${{ days }}d ${{ hours: hours % 24 }}h`)
+      : resolve(msg`${{ days }}d`);
   }
   if (hours > 0) {
     return minutes % 60
-      ? resolve(msg("{hours}h {minutes}m", { hours, minutes: minutes % 60 }))
-      : resolve(msg("{hours}h", { hours }));
+      ? resolve(msg`${{ hours }}h ${{ minutes: minutes % 60 }}m`)
+      : resolve(msg`${{ hours }}h`);
   }
-  return resolve(msg("{minutes}m", { minutes }));
+  return resolve(msg`${{ minutes }}m`);
 }
 
 /** The far end of the timeline: "+7d", "+5h". */
-export function timelineSpanText(span: number, resolve: MFunctionType = mFallback): string {
+export function timelineSpanText(span: number, resolve: M = mFallback): string {
   return span < 2 * DAY_MS
-    ? resolve(msg("+{hours}h", { hours: Math.round(span / HOUR_MS) }))
-    : resolve(msg("+{days}d", { days: Math.round(span / DAY_MS) }));
+    ? resolve(msg`+${{ hours: Math.round(span / HOUR_MS) }}h`)
+    : resolve(msg`+${{ days: Math.round(span / DAY_MS) }}d`);
 }
 
 /** "anna@example" for "anna@example.com": what tells accounts apart where room is short. */
@@ -467,10 +445,19 @@ function nextPoolReset(window: LimitPoolWindow, now: number): ThreadLimitWindow[
   return { at: first.at, remainingPercent: clampPercent(window.remainingPercent + restored) };
 }
 
-const countsModel = (window: ServerProviderUsageWindow, model: string | null) =>
-  model === null ||
-  ((window.modelIds === undefined || window.modelIds.includes(model)) &&
-    (window.providerIds === undefined || window.providerIds.includes(model.split("/")[0] ?? "")));
+const countsModel = (window: ServerProviderUsageWindow, model: string | null) => {
+  if (model === null) return true;
+  if (window.modelIds !== undefined && !window.modelIds.includes(model)) return false;
+  if (window.providerIds !== undefined && !window.providerIds.includes(model.split("/")[0] ?? "")) {
+    return false;
+  }
+  // `agy usage` meters Gemini and Claude/GPT ("3p-") models in separate buckets.
+  const pool = window.id.match(/^(gemini|3p)-/)?.[1];
+  const family = model.match(/^(gemini|claude|gpt)-/)?.[1];
+  return (
+    pool === undefined || family === undefined || (pool === "gemini") === (family === "gemini")
+  );
+};
 
 /** The windows a thread's next turn spends from, in display order; model-only windows of other models drop out. */
 export function threadLimitWindows(
