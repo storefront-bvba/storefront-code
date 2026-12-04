@@ -86,6 +86,9 @@ const fakeSpawner = (host: Host) =>
         stderr: Stream.empty,
         all: Stream.empty,
         exitCode: holds ? Effect.never : Effect.succeed(ChildProcessSpawner.ExitCode(exitCode)),
+        exitStatus: holds
+          ? Effect.never
+          : Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(exitCode) }),
         isRunning: Effect.succeed(holds),
         kill: () => Effect.void,
         stdin: Sink.drain,
