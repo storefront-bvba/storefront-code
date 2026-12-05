@@ -154,10 +154,10 @@ patch, a PR, a sync, a decision, a finding.
       (reverted `4acf806960`; iOS dictation was not a success, Deepgram suffices). F2.
   50. `fork(mobile):` cap the iOS background connection grace task to 6 seconds after entering
       background instead of burning the full ~30 s iOS budget on every app switch/lock
-      (`apps/mobile/modules/t3-native-controls/ios/T3BackgroundGraceSubscriber.swift`). Upstream PR `#49504`.
+      (`apps/mobile/modules/t3-native-controls/ios/T3BackgroundGraceSubscriber.swift`). Upstream PR `#49504`; TestFlight `202612051718`.
   51. `fork(mobile):` bound outbox wake nudges for a sleeping host to 3 minutes per queued batch
       so a host that stays off falls back to supervisor backoff instead of ticking forever
-      (`apps/mobile/src/storefront/power/wakeTargets.ts`, `wakeForQueuedMessages.ts`, test beside it). F8.
+      (`apps/mobile/src/storefront/power/wakeTargets.ts`, `wakeForQueuedMessages.ts`, test beside it). F8; TestFlight `202612051718`.
 - **Run the guards** after every rebase: `node fork/scripts/check-telemetry.mjs` and
   `node fork/scripts/check-push-port.mjs` (upstream changed relay code that F5 copied). The Linux build runs
   it on the source, runs `fork/scripts/check-build.sh`, and checks its own archive with
