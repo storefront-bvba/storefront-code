@@ -161,7 +161,7 @@ patch, a PR, a sync, a decision, a finding.
   52. `fork(server):` Sleep when done waits for background agents, shells and Monitors that outlive
       their turn, not only for runs (`agentsAtWork` in `apps/server/src/storefront/power/HostPower.ts`,
       test beside it); `install-runtime.sh` and `restart-when-idle.sh` wait for them before a restart.
-      On 2026-12-05 at 23:49 the PC slept until 06:43 under a background agent. F8. Not installed yet.
+      On 2026-12-05 at 23:49 the PC slept until 06:43 under a background agent. F8. Server `0.1.13-storefront.2535`, built 2026-12-06 and installed by `install-runtime.sh` once the host was idle.
   53. `fork:` external http(s) links opened from the local web UI on loopback (such as the isolated
       Chrome `--app` launcher with `--user-data-dir` and `--disable-extensions`) hand off to the
       host's default system browser via `POST /api/storefront/shell/open-external` instead of
