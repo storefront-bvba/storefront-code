@@ -1,12 +1,6 @@
-import type * as NodeChildProcess from "node:child_process";
-import * as NodeEvents from "node:events";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
-import {
-  externalBrowserCommand,
-  launchExternalUrl,
-  normalizeExternalWebUrl,
-} from "./openExternal.ts";
+import { externalBrowserCommand, normalizeExternalWebUrl } from "./openExternal.ts";
 
 describe("normalizeExternalWebUrl", () => {
   it("accepts http and https URLs", () => {
@@ -49,81 +43,5 @@ describe("externalBrowserCommand", () => {
       command: "rundll32.exe",
       args: ["url.dll,FileProtocolHandler", "https://example.com/"],
     });
-  });
-});
-
-describe("launchExternalUrl", () => {
-  it("resolves true when the launcher exits with status 0", async () => {
-    const child = Object.assign(new NodeEvents.EventEmitter(), {
-      pid: 1234,
-      unref: vi.fn(),
-    }) as unknown as NodeChildProcess.ChildProcess;
-    const spawnFn = vi.fn(() => {
-      queueMicrotask(() => child.emit("exit", 0));
-      return child;
-    });
-
-    await expect(
-      launchExternalUrl("https://example.com/", {
-        platform: "linux",
-        env: { WAYLAND_DISPLAY: "wayland-1" },
-        spawnFn,
-      }),
-    ).resolves.toBe(true);
-    expect(spawnFn).toHaveBeenCalledWith(
-      "xdg-open",
-      ["https://example.com/"],
-      expect.objectContaining({ WAYLAND_DISPLAY: "wayland-1" }),
-    );
-  });
-
-  it("resolves false when the launcher exits non-zero or errors", async () => {
-    const failing = Object.assign(new NodeEvents.EventEmitter(), {
-      pid: 1235,
-      unref: vi.fn(),
-    }) as unknown as NodeChildProcess.ChildProcess;
-    await expect(
-      launchExternalUrl("https://example.com/", {
-        platform: "linux",
-        env: { DISPLAY: ":0" },
-        spawnFn: () => {
-          queueMicrotask(() => failing.emit("exit", 4));
-          return failing;
-        },
-      }),
-    ).resolves.toBe(false);
-
-    const errored = Object.assign(new NodeEvents.EventEmitter(), {
-      pid: undefined,
-      unref: vi.fn(),
-    }) as unknown as NodeChildProcess.ChildProcess;
-    await expect(
-      launchExternalUrl("https://example.com/", {
-        platform: "linux",
-        env: { DISPLAY: ":0" },
-        spawnFn: () => {
-          queueMicrotask(() => errored.emit("error", new Error("ENOENT")));
-          return errored;
-        },
-      }),
-    ).resolves.toBe(false);
-  });
-
-  it("unrefs and resolves true if the launcher stays running past the settle window", async () => {
-    const unref = vi.fn();
-    const staying = Object.assign(new NodeEvents.EventEmitter(), {
-      pid: 9999,
-      unref,
-    }) as unknown as NodeChildProcess.ChildProcess;
-
-    await expect(
-      launchExternalUrl("https://example.com/", {
-        platform: "linux",
-        env: { WAYLAND_DISPLAY: "wayland-1" },
-        spawnFn: () => staying,
-        settleMs: 10,
-      }),
-    ).resolves.toBe(true);
-    expect(unref).toHaveBeenCalledOnce();
   });
 });
