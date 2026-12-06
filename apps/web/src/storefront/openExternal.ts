@@ -49,7 +49,7 @@ const openExternalOnEnvironment = createRuntimeCommand(connectionAtomRuntime, {
       ),
     ).pipe(
       Effect.flatMap(decodeResponse),
-      Effect.catch(() => Effect.succeed(false)),
+      Effect.orElseSucceed(() => false),
     ),
 });
 
@@ -80,7 +80,7 @@ export function shouldOpenExternalViaLocalHost(
 export async function openExternalViaLocalHost(
   url: string,
   options?: {
-    readonly win?: BrowserWindowLike;
+    readonly win?: BrowserWindowLike | undefined;
     readonly getPrimaryEnvironmentId?: () => EnvironmentId | null;
     readonly dispatch?: (input: {
       readonly environmentId: EnvironmentId;
@@ -95,8 +95,11 @@ export async function openExternalViaLocalHost(
     if (options?.dispatch) {
       return await options.dispatch({ environmentId, url });
     }
-    const result = await openExternalOnEnvironment.run(appAtomRegistry, { environmentId, url });
-    return result._tag === "Success" && result.value === true;
+    return await Effect.runPromise(
+      openExternalOnEnvironment
+        .run(appAtomRegistry, { environmentId, url })
+        .pipe(Effect.orElseSucceed(() => false)),
+    );
   } catch {
     return false;
   }
