@@ -99,6 +99,7 @@ import {
 } from "./relay.ts";
 import { makeStorefrontPowerHttpApi } from "./storefrontPower.ts";
 import { makeStorefrontPushHttpApi } from "./storefrontPush.ts";
+import { makeStorefrontShellHttpApi } from "./storefrontShell.ts";
 import { makeStorefrontVoiceHttpApi } from "./storefrontVoice.ts";
 
 const OptionalBearerHeaders = Schema.Struct({
@@ -1136,6 +1137,14 @@ export class EnvironmentHttpApi extends HttpApi.make("environment")
   )
   .add(
     makeStorefrontPowerHttpApi({
+      auth: EnvironmentAuthenticatedAuth,
+      requestInvalid: EnvironmentRequestInvalidError,
+      scopeRequired: EnvironmentScopeRequiredError,
+      internal: EnvironmentInternalError,
+    }),
+  )
+  .add(
+    makeStorefrontShellHttpApi({
       auth: EnvironmentAuthenticatedAuth,
       requestInvalid: EnvironmentRequestInvalidError,
       scopeRequired: EnvironmentScopeRequiredError,

@@ -162,6 +162,13 @@ patch, a PR, a sync, a decision, a finding.
       their turn, not only for runs (`agentsAtWork` in `apps/server/src/storefront/power/HostPower.ts`,
       test beside it); `install-runtime.sh` and `restart-when-idle.sh` wait for them before a restart.
       On 2026-12-05 at 23:49 the PC slept until 06:43 under a background agent. F8. Not installed yet.
+  53. `fork:` external http(s) links opened from the local web UI on loopback (such as the isolated
+      Chrome `--app` launcher with `--user-data-dir` and `--disable-extensions`) hand off to the
+      host's default system browser via `POST /api/storefront/shell/open-external` instead of
+      opening in the profile-less webapp (`packages/contracts/src/storefrontShell.ts`,
+      `apps/server/src/storefront/shell/`, `apps/web/src/storefront/openExternal.ts`; tiny mounts in
+      `environmentHttp.ts`, `index.ts`, `server.ts`, `localApi.ts`, `main.tsx`). Remote clients keep
+      native browser link opening. Not installed yet.
 - **Run the guards** after every rebase: `node fork/scripts/check-telemetry.mjs` and
   `node fork/scripts/check-push-port.mjs` (upstream changed relay code that F5 copied). The Linux build runs
   it on the source, runs `fork/scripts/check-build.sh`, and checks its own archive with
