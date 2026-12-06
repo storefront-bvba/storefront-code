@@ -40,6 +40,11 @@ Design of 2026-11-27 (base upstream v0.1.12), approved by Wouter on 2026-11-27. 
   "sleeping" and suspends through logind (`systemctl suspend`; macOS `pmset sleepnow`). The toggle
   clears itself when the host sleeps; disarming before that is a tap. A suspend refused by an
   inhibitor (upstream's hold still in its 60 s grace) is retried on the next check.
+- **Work outside a run** (`agentsAtWork`): a background agent, shell or Monitor goes on after its
+  turn ended, when no run is active and upstream's inhibitor is gone, so Sleep when done also waits
+  for the open subagent nodes and the providers' background task rosters (2026-12-05 23:49: the PC
+  slept seven hours under a background agent). `waitingFor` says `activeRun` for both. The runtime
+  scripts wait for the same before a restart.
 - **Quiet computer** (asked for on 2026-11-27, `hostLoad.ts`): it also waits until the host has
   been quiet for 5 minutes, measured from `/proc` every 30 s while armed. Busy, averaged over that
   window: one process (with the children it reaped, so a script of short commands counts) on half

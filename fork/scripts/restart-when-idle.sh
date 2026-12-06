@@ -12,7 +12,11 @@ DB="$T3_HOME/userdata/statev2.sqlite"
 ACTIVE="'queued','preparing','starting','running','waiting'"
 mkdir -p "$T3_HOME/backups"
 log() { printf '%s %s\n' "$(date -Is)" "$*" | tee -a "$LOG"; }
-active_runs() { sqlite3 "file:$DB?mode=ro" "select count(*) from orchestration_v2_projection_runs where status in ($ACTIVE)" 2>/dev/null || echo err; }
+# Runs, and the background agents, shells and Monitors that outlive their turn: a restart cuts them too.
+active_runs() { sqlite3 "file:$DB?mode=ro" "select (select count(*) from orchestration_v2_projection_runs where status in ($ACTIVE))
+	+ (select count(*) from orchestration_v2_projection_nodes where kind = 'subagent' and status in ('pending','starting','running','waiting'))
+	+ (select count(*) from orchestration_v2_projection_provider_threads where case when json_valid(payload_json)
+		then json_array_length(payload_json, '\$.pendingBackgroundTasks') > 0 else 0 end)" 2>/dev/null || echo err; }
 threads() { sqlite3 "file:$DB?mode=ro" "select count(*) from orchestration_v2_projection_threads" 2>/dev/null || echo "?"; }
 
 log "== restart when idle ($("$T3" --version 2>&1 | tail -1))"
@@ -20,7 +24,7 @@ idle=0
 while [ "$idle" -lt 2 ]; do
 	n=$(active_runs)
 	if [ "$n" = 0 ]; then idle=$((idle + 1)); else idle=0; fi
-	[ "$idle" -lt 2 ] && { log "active runs: $n, waiting"; sleep 15; }
+	[ "$idle" -lt 2 ] && { log "active runs and background work: $n, waiting"; sleep 15; }
 done
 
 # Secrets first: a policy that turns T3 Connect off unlinks the host at startup and removes its link.

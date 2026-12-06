@@ -452,6 +452,37 @@ export const makeHostPower = Effect.fn("HostPower.make")(function* (input: {
   });
 });
 
+/**
+ * Whether agents work on this host: a run, or work that outlives its turn. A background agent,
+ * shell or Monitor keeps going after its turn ends (5/12/2026: the host slept under a background
+ * agent that had hours to go). A thread that waits for your answer does not count.
+ */
+export const agentsAtWork = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ readonly active: number }>`
+    SELECT (
+      EXISTS (
+        SELECT 1 FROM orchestration_v2_projection_runs
+        WHERE status IN ('preparing', 'starting', 'running')
+      )
+      -- The status list repeats the live nodes index's: without it, this reads every node.
+      OR EXISTS (
+        SELECT 1 FROM orchestration_v2_projection_nodes
+        WHERE kind = 'subagent'
+          AND status IN ('pending', 'starting', 'running', 'waiting')
+          AND status <> 'waiting'
+      )
+      OR EXISTS (
+        SELECT 1 FROM orchestration_v2_projection_provider_threads
+        WHERE CASE WHEN json_valid(payload_json)
+          THEN json_array_length(payload_json, '$.pendingBackgroundTasks') > 0
+          ELSE 0 END
+      )
+    ) AS active
+  `;
+  return rows[0]?.active === 1;
+});
+
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const path = yield* Path.Path;
@@ -461,13 +492,8 @@ const make = Effect.gen(function* () {
     sleepSignals: true,
     filePath: path.join((yield* ServerConfig.ServerConfig).stateDir, ...STORE_RELATIVE_PATH),
     environmentId: yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId,
-    hasActiveRun: sql<{ readonly active: number }>`
-      SELECT EXISTS (
-        SELECT 1 FROM orchestration_v2_projection_runs
-        WHERE status IN ('preparing', 'starting', 'running')
-      ) AS active
-    `.pipe(
-      Effect.map((rows) => rows[0]?.active === 1),
+    hasActiveRun: agentsAtWork.pipe(
+      Effect.provideService(SqlClient.SqlClient, sql),
       // A failed read must not put the host to sleep under a working agent.
       Effect.orElseSucceed(() => true),
     ),

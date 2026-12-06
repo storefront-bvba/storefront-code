@@ -158,6 +158,10 @@ patch, a PR, a sync, a decision, a finding.
   51. `fork(mobile):` bound outbox wake nudges for a sleeping host to 3 minutes per queued batch
       so a host that stays off falls back to supervisor backoff instead of ticking forever
       (`apps/mobile/src/storefront/power/wakeTargets.ts`, `wakeForQueuedMessages.ts`, test beside it). F8; TestFlight `202612051718`.
+  52. `fork(server):` Sleep when done waits for background agents, shells and Monitors that outlive
+      their turn, not only for runs (`agentsAtWork` in `apps/server/src/storefront/power/HostPower.ts`,
+      test beside it); `install-runtime.sh` and `restart-when-idle.sh` wait for them before a restart.
+      On 2026-12-05 at 23:49 the PC slept until 06:43 under a background agent. F8. Not installed yet.
 - **Run the guards** after every rebase: `node fork/scripts/check-telemetry.mjs` and
   `node fork/scripts/check-push-port.mjs` (upstream changed relay code that F5 copied). The Linux build runs
   it on the source, runs `fork/scripts/check-build.sh`, and checks its own archive with

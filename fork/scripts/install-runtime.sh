@@ -63,12 +63,16 @@ curl -fsS -o /dev/null "http://127.0.0.1:$port/v$VERSION/SHA256SUMS" || { log "l
 
 DB="$T3_HOME/userdata/statev2.sqlite"
 ACTIVE="'queued','preparing','starting','running','waiting'"
-active_runs() { sqlite3 "file:$DB?mode=ro" "select count(*) from orchestration_v2_projection_runs where status in ($ACTIVE)" 2>/dev/null || echo err; }
+# Runs, and the background agents, shells and Monitors that outlive their turn: a restart cuts them too.
+active_runs() { sqlite3 "file:$DB?mode=ro" "select (select count(*) from orchestration_v2_projection_runs where status in ($ACTIVE))
+	+ (select count(*) from orchestration_v2_projection_nodes where kind = 'subagent' and status in ('pending','starting','running','waiting'))
+	+ (select count(*) from orchestration_v2_projection_provider_threads where case when json_valid(payload_json)
+		then json_array_length(payload_json, '\$.pendingBackgroundTasks') > 0 else 0 end)" 2>/dev/null || echo err; }
 idle=0
 while [ "$idle" -lt 2 ]; do
 	n=$(active_runs)
 	if [ "$n" = 0 ]; then idle=$((idle + 1)); else idle=0; fi
-	[ "$idle" -lt 2 ] && { log "active runs: $n, waiting"; sleep 15; }
+	[ "$idle" -lt 2 ] && { log "active runs and background work: $n, waiting"; sleep 15; }
 done
 log "no active runs"
 

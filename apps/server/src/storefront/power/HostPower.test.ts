@@ -12,9 +12,11 @@ import * as Ref from "effect/Ref";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
+import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as HostPower from "./HostPower.ts";
 import {
   parseCanSuspend,
@@ -306,6 +308,65 @@ it("builds each platform's commands", () => {
   expect(parseCanSuspend('s "inhibited"\n')).toBe("inhibited");
   expect(parseCanSuspend("")).toBe("unknown");
 });
+
+it.effect("counts a background agent, shell or Monitor as work after its turn ended", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const at = "2026-12-05T22:24:56.344Z";
+    const setRun = (status: string) =>
+      sql`INSERT OR REPLACE INTO orchestration_v2_projection_runs ${sql.insert({
+        run_id: "run:88",
+        thread_id: "thread-a",
+        ordinal: 88,
+        provider: "claudeAgent",
+        status,
+        requested_at: at,
+        payload_json: "{}",
+      })}`;
+    const setAgent = (status: string) =>
+      sql`INSERT OR REPLACE INTO orchestration_v2_projection_nodes ${sql.insert({
+        node_id: "node:task:lighthouse",
+        thread_id: "thread-a",
+        run_id: "run:88",
+        root_node_id: "node:run:88:root",
+        kind: "subagent",
+        status,
+        started_at: at,
+        payload_json: "{}",
+      })}`;
+    const setBackgroundTasks = (tasks: ReadonlyArray<object>) =>
+      sql`INSERT OR REPLACE INTO orchestration_v2_projection_provider_threads ${sql.insert({
+        provider_thread_id: "provider-thread:a",
+        thread_id: "thread-a",
+        provider: "claudeAgent",
+        status: "idle",
+        updated_at: at,
+        payload_json: JSON.stringify({ pendingBackgroundTasks: tasks }),
+      })}`;
+
+    expect(yield* HostPower.agentsAtWork).toBe(false);
+    yield* setRun("running");
+    expect(yield* HostPower.agentsAtWork).toBe(true);
+
+    // The turn ended; the agent it started in the background goes on.
+    yield* setRun("completed");
+    yield* setAgent("running");
+    expect(yield* HostPower.agentsAtWork).toBe(true);
+    yield* setAgent("waiting");
+    expect(yield* HostPower.agentsAtWork).toBe(false);
+    yield* setAgent("completed");
+    expect(yield* HostPower.agentsAtWork).toBe(false);
+
+    yield* setBackgroundTasks([{ taskId: "bkm037huo", description: "Measure admin pages" }]);
+    expect(yield* HostPower.agentsAtWork).toBe(true);
+    yield* setBackgroundTasks([]);
+    expect(yield* HostPower.agentsAtWork).toBe(false);
+
+    // A thread that waits for your answer does not keep the host awake.
+    yield* setRun("waiting");
+    expect(yield* HostPower.agentsAtWork).toBe(false);
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
 
 it.effect("keeps its state in power.json across restarts", () =>
   Effect.gen(function* () {
