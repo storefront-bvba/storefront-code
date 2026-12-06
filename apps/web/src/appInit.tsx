@@ -43,6 +43,7 @@ import { startEnvironmentThemeRepaint } from "./hooks/useEnvironmentTheme";
 import { startThemeBackground } from "./themeBackground";
 import { readLocalStorageValue, subscribeLocalStorageKey } from "./hooks/useLocalStorage";
 import { startHostEnvironmentLookup } from "./state/primaryEnvironment";
+import { installLocalHostExternalLinkInterceptor } from "./storefront/openExternal";
 import {
   getClientSettings,
   startModelPreferencesMigration,
@@ -324,6 +325,7 @@ export function startAppServices(): AppRouter {
   startThreadNotifications(appAtomRegistry, router);
   startGuideRunNotifications(appAtomRegistry, router);
   if (isElectron) startDesktopUpdateLaunchNotice();
+  installLocalHostExternalLinkInterceptor();
 
   return router;
 }

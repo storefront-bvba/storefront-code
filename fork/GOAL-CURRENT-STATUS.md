@@ -167,7 +167,7 @@ patch, a PR, a sync, a decision, a finding.
       host's default system browser via `POST /api/storefront/shell/open-external` instead of
       opening in the profile-less webapp (`packages/contracts/src/storefrontShell.ts`,
       `apps/server/src/storefront/shell/`, `apps/web/src/storefront/openExternal.ts`; tiny mounts in
-      `environmentHttp.ts`, `index.ts`, `server.ts`, `localApi.ts`, `main.tsx`). Remote clients keep
+      `environmentHttp.ts`, `index.ts`, `server.ts`, `localApi.ts`, `appInit.tsx`). Remote clients keep
       native browser link opening. Not installed yet.
 - **Run the guards** after every rebase: `node fork/scripts/check-telemetry.mjs` and
   `node fork/scripts/check-push-port.mjs` (upstream changed relay code that F5 copied). The Linux build runs

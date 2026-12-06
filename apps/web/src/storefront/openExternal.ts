@@ -170,7 +170,7 @@ export function installLocalHostExternalLinkInterceptor(options?: {
 }): () => void {
   const doc = options?.doc ?? (typeof document === "undefined" ? undefined : document);
   const win = options?.win ?? (typeof window === "undefined" ? undefined : window);
-  if (!doc || !shouldOpenExternalViaLocalHost(win)) {
+  if (!doc || typeof doc.addEventListener !== "function" || !shouldOpenExternalViaLocalHost(win)) {
     return () => {};
   }
 
