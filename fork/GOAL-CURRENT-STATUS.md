@@ -176,7 +176,7 @@ patch, a PR, a sync, a decision, a finding.
       per model group, rounded expiring unused %). Shared layout in `providerUsageLayout`
       (`packages/shared/src/usageLimitsDisplay.ts`), web `apps/web/src/components/storefrontUsage/PoolTimelineCard.tsx`
       and mobile `apps/mobile/src/storefront/usage/PoolTimelineCard.tsx`, mounted in their
-      `UsageLimitsPooled.tsx`. N1, N2.
+      `UsageLimitsPooled.tsx`. Server `0.1.13-storefront.2539` (idle swap scheduled) and TestFlight `202612091217`. N1, N2.
 - **Run the guards** after every rebase: `node fork/scripts/check-telemetry.mjs` and
   `node fork/scripts/check-push-port.mjs` (upstream changed relay code that F5 copied). The Linux build runs
   it on the source, runs `fork/scripts/check-build.sh`, and checks its own archive with
