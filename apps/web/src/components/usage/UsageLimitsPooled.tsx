@@ -38,7 +38,11 @@ import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { ResetCreditDialog, useResetCredit } from "./UsageLimits";
-import { PoolTimelineCard, type PoolTimelineTrigger } from "../storefrontUsage/PoolTimelineCard";
+import {
+  BucketedUsageCard,
+  PoolTimelineCard,
+  type PoolTimelineTrigger,
+} from "../storefrontUsage/PoolTimelineCard";
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
@@ -49,6 +53,9 @@ import {
 import {
   limitEvenPaceText,
   limitPercentText,
+  providerUsageLayout,
+  type ProviderSubWindow,
+  type ProviderUsageLayout,
   shownPercent,
 } from "@t3tools/shared/usageLimitsDisplay";
 
@@ -385,6 +392,9 @@ function RedeemLevel({
   );
 }
 
+const restoreKey = (window: Pick<LimitPoolWindow, "kind" | "id">, accountKey: string) =>
+  `${window.kind}:${window.id}:${accountKey}`;
+
 const PoolTriggerContext = createContext<{
   readonly restores: ReadonlyMap<string, LimitPoolWindow["resets"][number]>;
   readonly redeems: ReadonlyMap<string, ReturnType<typeof useResetCredit>>;
@@ -393,19 +403,23 @@ const PoolTriggerContext = createContext<{
 /** Every part of an account on the pool timeline opens the same popover as before. */
 const PoolAccountTrigger: PoolTimelineTrigger = ({
   account: { member },
+  window,
   render,
   hover,
   children,
 }) => {
   const popover = use(SegmentPopoverContext) ?? undefined;
   const { restores, redeems } = use(PoolTriggerContext);
+  const reset = window
+    ? restores.get(restoreKey(window, member.account.key))
+    : restores.get(restoreKey(member.window, member.account.key));
   return (
     <PopoverTrigger
       handle={popover}
       payload={{
         account: member.account,
         window: member.window,
-        reset: restores.get(member.account.key),
+        reset,
         redeem: redeems.get(member.account.key) ?? null,
       }}
       openOnHover={hover}
@@ -419,23 +433,35 @@ const PoolAccountTrigger: PoolTimelineTrigger = ({
 // Storefront Code (fork): the pool drawn as Expiring First draws it (PoolTimelineCard).
 function PoolWindowCard({
   pool,
+  colorAccounts,
+  subWindows,
   now,
   label,
   description,
 }: {
   readonly pool: LimitPoolWindow;
+  readonly colorAccounts?: readonly LimitAccount[] | undefined;
+  readonly subWindows?: readonly ProviderSubWindow[] | undefined;
   readonly now: number;
   readonly label?: string | null | undefined;
   readonly description?: string | undefined;
 }) {
-  const restores = new Map(pool.resets.map((reset) => [reset.member.account.key, reset]));
+  const allWindows = [pool, ...(subWindows?.map((sub) => sub.window) ?? [])];
+  const restores = new Map(
+    allWindows.flatMap((win) =>
+      win.resets.map((reset) => [restoreKey(win, reset.member.account.key), reset] as const),
+    ),
+  );
+  const accounts = colorAccounts ?? pool.members.map((member) => member.account);
   return (
     <div className="flex flex-col gap-2">
-      <RedeemScope accounts={pool.members.map((member) => member.account)}>
+      <RedeemScope accounts={accounts}>
         {(redeems) => (
           <PoolTriggerContext value={{ restores, redeems }}>
             <PoolTimelineCard
               pool={pool}
+              colorAccounts={colorAccounts}
+              subWindows={subWindows}
               now={now}
               label={label}
               description={description}
@@ -448,10 +474,56 @@ function PoolWindowCard({
   );
 }
 
+function BucketedPoolCard({
+  pool,
+  layout,
+  now,
+}: {
+  readonly pool: LimitPool;
+  readonly layout: Extract<ProviderUsageLayout, { readonly kind: "buckets" }>;
+  readonly now: number;
+}) {
+  const bucketWindows = layout.buckets.flatMap((bucket) => [
+    ...(bucket.weekly ? [bucket.weekly.window] : []),
+    ...(bucket.session ? [bucket.session.window] : []),
+  ]);
+  const restores = new Map(
+    bucketWindows.flatMap((win) =>
+      win.resets.map((reset) => [restoreKey(win, reset.member.account.key), reset] as const),
+    ),
+  );
+  return (
+    <div className="flex flex-col gap-2">
+      <RedeemScope accounts={pool.accounts}>
+        {(redeems) => (
+          <PoolTriggerContext value={{ restores, redeems }}>
+            <BucketedUsageCard layout={layout} now={now} trigger={PoolAccountTrigger} />
+          </PoolTriggerContext>
+        )}
+      </RedeemScope>
+    </div>
+  );
+}
+
 function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: number }) {
   const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
   const windows = displayLimitWindows(pool);
+  const layout = providerUsageLayout(pool, windows, now);
   const m = useMessages();
+  const renderWindow = (window: LimitPoolWindow) => {
+    const details =
+      pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool, m) : undefined;
+    return (
+      <PoolWindowCard
+        key={`${window.kind}:${window.id}`}
+        pool={window}
+        colorAccounts={pool.accounts}
+        now={now}
+        label={details?.label}
+        description={details?.description}
+      />
+    );
+  };
   return (
     <section className="flex flex-col gap-3">
       <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
@@ -464,19 +536,25 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
         />
         {label}
       </h2>
-      {windows.map((window) => {
-        const details =
-          pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool, m) : undefined;
-        return (
+      {layout.kind === "paired" ? (
+        <>
           <PoolWindowCard
-            key={`${window.kind}:${window.id}`}
-            pool={window}
+            key={`${layout.primary.kind}:${layout.primary.id}`}
+            pool={layout.primary}
+            colorAccounts={pool.accounts}
+            subWindows={layout.subWindows}
             now={now}
-            label={details?.label}
-            description={details?.description}
           />
-        );
-      })}
+          {layout.extras.map(renderWindow)}
+        </>
+      ) : layout.kind === "buckets" ? (
+        <>
+          <BucketedPoolCard pool={pool} layout={layout} now={now} />
+          {layout.extras.map(renderWindow)}
+        </>
+      ) : (
+        layout.windows.map(renderWindow)
+      )}
     </section>
   );
 }

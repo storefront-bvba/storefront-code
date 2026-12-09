@@ -3008,8 +3008,8 @@
   "e64a058cde21bcdc": "Atualize o cliente e o servidor para versões compatíveis.",
   "2682ac8c9cb59733": "Falha no envio. Toque para tentar novamente.",
   "e8e07f50232cd188": "0 bytes",
-  "afdd4f7405c2b82b": [["size"], " MB"],
   "355422b3b11276a5": [["size"], " KB"],
+  "afdd4f7405c2b82b": [["size"], " MB"],
   "de748d475a22455f": [["count"], " MB"],
   "6cb5e268412dbce5": [["count"], " KB"],
   "8393d630bdc22274": [
@@ -5737,11 +5737,59 @@
   ],
   "c654435483563cc5": "Usar redefinição",
   "6db8626a6ba79629": "Isso usa um crédito da sua conta e limpa as janelas de limite de taxa atuais. Não pode ser desfeito.",
+  "21335ed3688b8d2a": ["at ", ["time"]],
   "83f1507db48c66df": "renova agora",
   "f7824e97228dad3e": "Renova em instantes",
-  "39adbae8d6cc5a6e": ["em ", ["duration"]],
-  "ef8e07afd76da1f0": ["↻ ", ["duration"]],
-  "cae675e4fe1f0bae": ["renova em ", ["duration"]],
+  "dfbd9f5781833cd3": ["↻ ", ["when"]],
+  "b957cdf8c834a529": ["resets ", ["when"]],
+  "0f31682a17c49180": [["used"], "% used"],
+  "b7d2b3e87fd73e81": [["remaining"], "% restante"],
+  "239ef2c4485ab0b6": [["elapsed"], "% of the window passed"],
+  "95937b8d260b6a03": [["timeLeft"], "% of the window left"],
+  "4817dcff4ca87b3a": [["elapsed"], "% used by now"],
+  "9915572f1f5d2fac": [["timeLeft"], "% left by now"],
+  "350946b84b031104": [["used"], "% used · ", ["elapsed"], "% of the window passed"],
+  "6977df3fb154ad9c": [["remaining"], "% left · ", ["timeLeft"], "% of the window left"],
+  "e0baa87d79ec7ed5": [["label"], ": ", ["used"], "% used, ", ["resetsIn"]],
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% used"],
+  "c6a237b11c869d4d": [
+    ["label"],
+    ": ",
+    ["used"],
+    "% used, ",
+    ["elapsed"],
+    "% of the window passed, ",
+    ["resetsIn"]
+  ],
+  "6f3e3c2077c66ad0": [
+    ["label"],
+    ": ",
+    ["used"],
+    "% used, ",
+    ["elapsed"],
+    "% of the window passed"
+  ],
+  "db30cb90467b0d08": [["label"], ": ", ["remaining"], "% left, ", ["resetsIn"]],
+  "2e9a6585b67178ab": [["label"], ": ", ["remaining"], "% left"],
+  "c87fc6747c147890": [
+    ["label"],
+    ": ",
+    ["remaining"],
+    "% left, ",
+    ["timeLeft"],
+    "% of the window left, ",
+    ["resetsIn"]
+  ],
+  "d5f8adfb2413e4cc": [
+    ["label"],
+    ": ",
+    ["remaining"],
+    "% left, ",
+    ["timeLeft"],
+    "% of the window left"
+  ],
+  "3ee753671f77a295": ["+", ["hours"], "h"],
+  "e9eb255f9cb87444": ["+", ["days"], "d"],
   "5c9546c1890c92e4": "Configurações",
   "5fc39e81d8249875": "Ambientes",
   "3d57efc5e941cd4b": "Threads",
@@ -5753,6 +5801,7 @@
   "c77fb2068a5a56ec": "Provedores",
   "bc8eac5a8919c85d": "Manutenção",
   "09c824c2dfe2fb8c": "Notificações",
+  "e1efba42a6037f4a": "Sleep & wake",
   "b9048fe222bb7936": "Sobre",
   "92d06a062c5b5236": "Adicionar ambiente",
   "816a5b426cba009e": "Arquivados",
@@ -6596,6 +6645,8 @@
   "4489e5aa60e36321": "O trabalho do agente falhou",
   "1e214b4c22f50149": "Trabalho do agente concluído",
   "6b2f7deb47aa1b0f": "Status do agente desatualizado",
+  "3081275d0c412a21": "Asleep",
+  "f61d080e09a5a483": "Host asleep",
   "12e4510bcfeef6b2": "Aprovação",
   "7d9704d50fa99df2": "Resposta",
   "9a26c77caf8469e4": "Nenhum agente ativo",
@@ -6647,7 +6698,6 @@
   "b41df0905d0e909e": "Nenhum limite de sessão informado",
   "8860c743bf0b5088": "Nenhum limite semanal informado",
   "ade298c5abfaf274": "Restante da assinatura",
-  "b7d2b3e87fd73e81": [["remaining"], "% restante"],
   "a26f876cc8f667d8": [["window"], " · ", ["remaining"], "% restante"],
   "5e206ced69aaa900": "restante",
   "8ad66136ad90dd4a": "N/D",
@@ -7316,11 +7366,6 @@
   "4999654db9f660b2": "Voltar ao documento",
   "5957c075ecbc3906": "A pré-visualização falhou",
   "c93f1b3dfbe58a92": "Grande demais para navegar aqui",
-  "c1d2d725cc63205d": [
-    "A navegação funciona até ",
-    ["size"],
-    ". Salve o ZIP para abri-lo em outro app."
-  ],
   "ea130b171ebcb8cd": "Download cancelado",
   "bde787813659d239": "O ZIP não foi baixado. Tente novamente para listar os arquivos dele.",
   "b401dc3c2f7e61bb": "Não foi possível baixar este ZIP",
@@ -7340,6 +7385,11 @@
     " nesta conexão."
   ],
   "38c6c6f018794713": "Baixando o ZIP para listar os arquivos dele.",
+  "c1d2d725cc63205d": [
+    "A navegação funciona até ",
+    ["size"],
+    ". Salve o ZIP para abri-lo em outro app."
+  ],
   "d54c1e5dcbd19298": "Filtrar arquivos no ZIP",
   "1b3dad9b33723237": [
     [
@@ -7735,6 +7785,7 @@
   "e5303c69b96c06dc": "Revisar alterações",
   "d06b4f34bb41ab30": "Copiar link do PR ou thread",
   "ee6c5844f9bfa854": "Compartilhar com convidado",
+  "37217296b2d03faf": "Mover para projeto…",
   "338147cdb95ab166": "Continuar em outra máquina",
   "4e5476e3ca5fb3ab": ["Nova thread · ", ["environment"]],
   "f101ed3586e8039c": "Fechar paleta de comandos",
@@ -7777,6 +7828,7 @@
   "b7dc7d87177ab427": "O projeto foi criado, mas ainda não chegou a este dispositivo. Ele aparecerá na lista de projetos quando a conexão se atualizar.",
   "f547f83be0bbe900": "Criado sem um primeiro commit",
   "9311d191093f2b50": ["Não foi possível criar o repositório no ", ["provider"]],
+  "3b89afbe41e33667": "Caminho da pasta",
   "ea5758af01cd62b9": "Inicie ou reconecte um ambiente antes de adicionar um projeto.",
   "e0d8f72e5eb2c0a9": ["Repositório do ", ["provider"]],
   "50202720d8a9c7b6": "Clonar a partir de uma URL remota",
@@ -7800,6 +7852,9 @@
   "47d6ff1f1ce9259b": "Criar projeto",
   "773b27e0db18f18e": "Adicionar projeto existente",
   "ba013365eeb16a3c": "Abra uma pasta ou clone um repositório",
+  "a2b6a9bf7a33afb7": "Alterar pasta do projeto",
+  "e7bd97e7e42f893c": "Escolher uma pasta de trabalho",
+  "39db243430e8a76e": "Usar pasta",
   "a0f6a0dbc5d114e1": "Ainda há uma mensagem aguardando envio neste dispositivo. Envie ou descarte-a primeiro.",
   "36ece9a6a959f73c": "Não foi possível iniciar a clonagem.",
   "314c0ce228e82d6e": "Destino do clone",
@@ -10272,6 +10327,10 @@
   "9689e15f797be904": "parear",
   "e1bd85c4f298dc02": "adicionar ambiente",
   "b7fb5519c4fee282": "remoto",
+  "7d6e6ed15bd8ac9e": "sleep",
+  "613b0565b7a53fb4": "wake",
+  "25104099029e2e7d": "stay awake",
+  "9853424ac6c08950": "suspend",
   "5de16c52eebfced6": "push",
   "5cd5f0f321150acb": "alertas",
   "c72e241accfe5c70": "atividade ao vivo",
@@ -11095,6 +11154,7 @@
   "2d70e3b344c65591": "Não foi possível exibir a conversa",
   "84f4cf2931251360": "Envie um feedback para recusar esta solicitação",
   "071b8c1c6ac06f60": "Envie uma mensagem para recusar e redirecionar o agente",
+  "4cf9f622f256004d": "Pasta de trabalho ausente",
   "3931dd33281646aa": "Iniciando a tarefa…",
   "1e4799a24780496c": "Copiar link do prompt",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokens"],
@@ -11415,6 +11475,8 @@
   "fb66d39aaa1fec32": ["Abrir chat paralelo ", ["title"], ", precisa de aprovação"],
   "3ed6c4abd72e6b31": ["Abrir chat paralelo ", ["title"], ", precisa de resposta"],
   "0393de22f4c75ab3": "Chats paralelos",
+  "3136a9f6f0bb6dcf": ["Usage limits: ", ["windows"]],
+  "ac7189377dd1adfd": "Shows this thread's usage limits",
   "7f2677966de2725a": ["Workflow ", ["label"], ", ", ["status"]],
   "f59949f88261d67a": "Recolhe o workflow",
   "b176915355b94aa1": "Abre a fase atual",
@@ -11455,6 +11517,16 @@
   ],
   "ad759f5617a56aad": "A thread dele ainda não está disponível",
   "2a61b633ec5035a5": "Nenhum agente ainda",
+  "16b4c53c12aac779": "Escolher pasta",
+  "73ec94623d406aa9": "Continuar sem projeto",
+  "82bae19370780d87": "Verificar novamente",
+  "498701a5b08b60f0": "Mover conversa para projeto",
+  "fcd156036dc2d6e9": "Não foi possível alterar o espaço de trabalho.",
+  "6984eaf8ef935d1e": "Mover conversa",
+  "0ee67c40e79362f8": "Pasta de trabalho ausente",
+  "2df76011417604dd": "Esta conversa continuará em uma pasta vazia. O histórico permanece aqui.",
+  "9ed416604a3e6a5f": "O histórico da conversa é mantido. Os arquivos ficam na pasta atual.",
+  "6837963e9a802a65": "Pasta atual",
   "d78f456d2f703d4b": ["Retoma ", ["date"], "."],
   "d9bd02973d2041d5": ["Redefinido em ", ["date"], "."],
   "08dda9f2f412fd4b": ["Redefine ", ["date"], "."],
@@ -11877,77 +11949,6 @@
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Permitir",
   "25c7d7571a5d3ccf": "Não permitir",
-  "b00acc791a8e0a29": "Acima do ritmo",
-  "552e139c0166cffe": "No ritmo",
-  "e9a32d3bc6c4b17d": "Abaixo do ritmo",
-  "b6ce3d3b43671157": "Conta",
-  "ab1e5c251a7e98be": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% restante"
-  ],
-  "10dd7f02db88e9bd": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% restante, ",
-    ["timeLeft"],
-    "% da janela restante"
-  ],
-  "94cdb67e3a37baf6": "Mostrar detalhes da conta",
-  "4dc2eff55b627972": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% restante, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de redefinição guardado"],
-        "other": [["credits"], " créditos de redefinição guardados"]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% restante, ",
-    ["resetsIn"]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% restante, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de redefinição guardado"],
-        "other": [["credits"], " créditos de redefinição guardados"]
-      }
-    ]
-  ],
   "748868c96e771b99": "Selecione um ambiente para ver os limites.",
   "51aa0219340d940c": "Nenhum provedor nos ambientes selecionados informa limites de assinatura.",
   "1d27750e85c2b8dc": "Conta",
@@ -11955,21 +11956,6 @@
   "9028c87074e02483": "Mostrar e-mail da conta",
   "fb2fe827fc0ce688": "Conectado",
   "689e6589f69aad05": "Origem",
-  "15e5138588b1ae1d": [
-    {
-      "t": "Text",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        "%"
-      ]
-    },
-    " ",
-    "restante"
-  ],
   "ef6f24ec951d5f6b": [
     {
       "i": 1,
@@ -11978,6 +11964,13 @@
     " não conseguiu atualizar os limites. Mostrando os últimos valores conhecidos."
   ],
   "726ece0c7139ce8a": "Esta conta não está mais informando limites nos ambientes selecionados.",
+  "e888395725d21116": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% used"
+  ],
   "3ef5c308620f2dd2": [
     {
       "i": 1,
@@ -11992,6 +11985,14 @@
       "i": 1,
       "v": "v"
     }
+  ],
+  "e38451cf750023a4": [
+    "Even pace: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% used by now"
   ],
   "d0c561575b60fb4c": [
     "Ritmo uniforme: ",
@@ -12019,10 +12020,9 @@
   "24b652dda26e8062": "Esse crédito já foi resgatado.",
   "490557ab1227b83b": "Usar um crédito de redefinição?",
   "29178d667d6088bb": "Usar crédito",
-  "960c41b8acd78b7a": "renova agora",
   "7fc8f79fcdf6155a": ["↻ +", ["percent"], "% agora"],
   "1072a927e7f1d2be": ["↻ +", ["percent"], "% Renova em instantes"],
-  "1375fbce39327151": ["↻ +", ["percent"], "% em ", ["duration"]],
+  "9a233a25dcfbe5c9": ["↻ +", ["percent"], "% ", ["when"]],
   "79846f578813afa9": "Ocultar rótulo da conta",
   "405bf172f0f71621": "Mostrar rótulo da conta",
   "5994784ab1680709": "Usando…",
@@ -12289,6 +12289,28 @@
   "ae256243ff39801c": "Um workflow reúne agentes, código, agendamentos e perguntas para você em uma única execução que sobrevive a reinicializações. Escreva um no seu computador, em Workflows e depois Definições.",
   "4a5656545d7afcc7": "Todos os tipos",
   "4ac409f8bf70ce6e": "Outras",
+  "b84a59110f7d4080": ["in ", ["countdown"]],
+  "7fd6a05c275f10ca": [
+    ["account"],
+    " resets in ",
+    ["countdown"],
+    " with ",
+    ["left"],
+    "% still unused"
+  ],
+  "8dbe371b9eef317a": [["account"], " resets in ", ["countdown"]],
+  "94cdb67e3a37baf6": "Mostrar detalhes da conta",
+  "aa0796a3063cf652": ["Pool ", ["used"], "% used: ", ["accounts"]],
+  "885f2f2cd08d528a": [["account"], ": ", ["left"], "% left"],
+  "9527501c33da654f": "now",
+  "85f2d8cddcffcf71": [["account"], ": ", ["used"], "% used"],
+  "8ef4f4f930e93060": "new sessions",
+  "93e3a4e32d39fb29": "reset unknown",
+  "279860c03390c448": "weekly · reset unknown",
+  "1d59de195178938a": ["weekly · resets ", ["when"]],
+  "66905644d76a1226": ["Resets in ", ["countdown"], " with ", ["left"], "% still unused"],
+  "5510d0684cfef318": "used",
+  "a2f483edaab67ae8": "Per account",
   "1cddd78588e82fc5": "Chats",
   "e680f3baa388d993": "Pesquisar issues",
   "f86e230035fbc5eb": "Filtrar issues",
@@ -12799,20 +12821,8 @@
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Chamadas de ferramentas no chat",
   "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
-  "37217296b2d03faf": "Mover para projeto…",
-  "3b89afbe41e33667": "Caminho da pasta",
-  "a2b6a9bf7a33afb7": "Alterar pasta do projeto",
-  "e7bd97e7e42f893c": "Escolher uma pasta de trabalho",
-  "39db243430e8a76e": "Usar pasta",
-  "4cf9f622f256004d": "Pasta de trabalho ausente",
-  "16b4c53c12aac779": "Escolher pasta",
-  "73ec94623d406aa9": "Continuar sem projeto",
-  "82bae19370780d87": "Verificar novamente",
-  "498701a5b08b60f0": "Mover conversa para projeto",
-  "fcd156036dc2d6e9": "Não foi possível alterar o espaço de trabalho.",
-  "6984eaf8ef935d1e": "Mover conversa",
-  "0ee67c40e79362f8": "Pasta de trabalho ausente",
-  "2df76011417604dd": "Esta conversa continuará em uma pasta vazia. O histórico permanece aqui.",
-  "9ed416604a3e6a5f": "O histórico da conversa é mantido. Os arquivos ficam na pasta atual.",
-  "6837963e9a802a65": "Pasta atual"
+  "c69f32a365fbe51f": "% left",
+  "364ddff1be53bcae": "% used",
+  "e0a46dc841b9886b": "Show in threads",
+  "f39183d2f047d9d0": "Show usage limits as the share left or the share used. Numbers and bars follow. Threads show their account's tightest limit in the top corner; tap it for all limits."
 }

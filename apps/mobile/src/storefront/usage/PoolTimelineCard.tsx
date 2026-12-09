@@ -1,7 +1,6 @@
-// Storefront Code (fork): a pooled limit drawn as the Expiring First status page draws it on a
-// phone (Wouter, 2026-11-29): a timeline from now (bottom) to the end of the window with each
-// account's reset on it, beside one bar where each account fills its share of the pool with what it
-// used. Always reads as used.
+// Storefront Code (fork): unified per-provider usage cards drawn with the Expiring First meter
+// on mobile (Wouter, 2026-11-29 / 2026-12-09): Claude combines Weekly + scoped Fable in one card;
+// Antigravity combines Gemini (first) and Claude & GPT Weekly + inline 5-hour gauges in one card.
 import type { LimitAccount, LimitPoolWindow } from "@t3tools/shared/usageLimits";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import {
@@ -12,6 +11,9 @@ import {
   poolTimeline,
   type PoolTimeline,
   type PoolTimelineAccount,
+  type ProviderBucket,
+  type ProviderSubWindow,
+  type ProviderUsageLayout,
   resetTimeText,
   timelineBandLabel,
   timelineSpanText,
@@ -30,6 +32,8 @@ type Messages = ReturnType<typeof useMessages>;
 
 const RULER_WIDTH = 56;
 const BAR_WIDTH = 40;
+const SUB_BAR_WIDTH = 24;
+const SUB_BAR_GAP = 4;
 const SCALE_WIDTH = 42;
 const LABEL_HEIGHT = 34;
 const DOT = 14;
@@ -43,52 +47,97 @@ const percentText = (value: number) => `${Math.round(value)}%`;
 
 export function PoolTimelineCard({
   pool,
+  colorAccounts,
+  subWindows = [],
   now,
   label,
   description,
   onOpenAccount,
 }: {
   readonly pool: LimitPoolWindow;
+  readonly colorAccounts?: readonly LimitAccount[] | undefined;
+  readonly subWindows?: readonly ProviderSubWindow[] | undefined;
   readonly now: number;
   readonly label?: string | null | undefined;
   readonly description?: string | undefined;
-  readonly onOpenAccount: (account: LimitAccount) => void;
+  readonly onOpenAccount: (account: LimitAccount, window?: LimitPoolWindow) => void;
 }) {
-  const timeline = poolTimeline(pool, now);
+  const timeline = poolTimeline(pool, now, colorAccounts);
   const scheme = useAppearancePreferences().themeAppearance;
-  const colorOf = (account: PoolTimelineAccount): string =>
-    POOL_SERIES_COLORS[scheme][account.series] ?? POOL_SERIES_COLORS[scheme][0];
+  const colorBySeries = (series: number): string =>
+    POOL_SERIES_COLORS[scheme][series] ?? POOL_SERIES_COLORS[scheme][0];
+  const colorOf = (account: PoolTimelineAccount): string => colorBySeries(account.series);
   const gt = useGT();
   const m = useMessages();
   const [open, setOpen] = useState(false);
   const { afterNextReset, expiring } = timeline;
+  const subMaps = subWindows.map((sub) => ({
+    sub,
+    byKey: new Map(
+      sub.timeline.accounts.map((entry) => [entry.member.account.key, entry] as const),
+    ),
+  }));
   return (
     <View className="gap-4 rounded-[24px] border-continuous bg-grouped-card p-4">
-      <View className="gap-1">
-        {label !== null ? (
-          <Text className="text-sm font-t3-medium text-foreground">{label ?? pool.label}</Text>
-        ) : null}
-        <View className="flex-row flex-wrap items-baseline gap-x-5 gap-y-1">
-          <View className="flex-row items-baseline gap-1.5">
-            <Text className="text-5xl font-t3-bold tabular-nums text-foreground">
-              {timeline.usedPercent}%
-            </Text>
-            <Text className="text-sm text-foreground-muted">
-              <T context="used usage percentage">used</T>
-            </Text>
-          </View>
-          {afterNextReset ? (
-            <View className="flex-row items-baseline gap-1.5">
-              <Text className="text-3xl font-t3-bold tabular-nums text-foreground">
-                {afterNextReset.usedPercent}%
-              </Text>
-              <Text className="text-sm tabular-nums text-foreground-muted">
-                {gt({
-                  context: "how much of the pool is used once its next reset has happened",
-                })`in ${{ countdown: countdownText(afterNextReset.at - now, m) }}`}
-              </Text>
+      <View className="gap-2">
+        <View className="flex-row flex-wrap items-end gap-x-5 gap-y-2">
+          <View className="gap-1">
+            {label !== null ? (
+              <Text className="text-sm font-t3-medium text-foreground">{label ?? pool.label}</Text>
+            ) : null}
+            <View className="flex-row flex-wrap items-baseline gap-x-5 gap-y-1">
+              <View className="flex-row items-baseline gap-1.5">
+                <Text className="text-5xl font-t3-bold tabular-nums text-foreground">
+                  {timeline.usedPercent}%
+                </Text>
+                <Text className="text-sm text-foreground-muted">
+                  <T context="used usage percentage">used</T>
+                </Text>
+              </View>
+              {afterNextReset ? (
+                <View className="flex-row items-baseline gap-1.5">
+                  <Text className="text-3xl font-t3-bold tabular-nums text-foreground">
+                    {afterNextReset.usedPercent}%
+                  </Text>
+                  <Text className="text-sm tabular-nums text-foreground-muted">
+                    {gt({
+                      context: "how much of the pool is used once its next reset has happened",
+                    })`in ${{ countdown: countdownText(afterNextReset.at - now, m) }}`}
+                  </Text>
+                </View>
+              ) : null}
             </View>
-          ) : null}
+          </View>
+          {subWindows.map((sub) => (
+            <View
+              key={`${sub.window.kind}:${sub.window.id}`}
+              className="gap-0.5 border-l border-border pl-4"
+            >
+              <Text className="text-xs font-t3-medium text-foreground-muted">{sub.shortLabel}</Text>
+              <View className="flex-row items-baseline gap-3">
+                <View className="flex-row items-baseline gap-1">
+                  <Text className="text-2xl font-t3-bold tabular-nums text-foreground">
+                    {sub.timeline.usedPercent}%
+                  </Text>
+                  <Text className="text-xs text-foreground-muted">
+                    <T context="used usage percentage">used</T>
+                  </Text>
+                </View>
+                {sub.timeline.afterNextReset ? (
+                  <View className="flex-row items-baseline gap-1">
+                    <Text className="text-lg font-t3-bold tabular-nums text-foreground">
+                      {sub.timeline.afterNextReset.usedPercent}%
+                    </Text>
+                    <Text className="text-xs tabular-nums text-foreground-muted">
+                      {gt({
+                        context: "how much of the pool is used once its next reset has happened",
+                      })`in ${{ countdown: countdownText(sub.timeline.afterNextReset.at - now, m) }}`}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          ))}
         </View>
         {expiring ? (
           <View className="flex-row items-center gap-1.5">
@@ -104,7 +153,15 @@ export function PoolTimelineCard({
         ) : null}
         {description ? <Text className="text-xs text-foreground-muted">{description}</Text> : null}
       </View>
-      <Meter timeline={timeline} now={now} colorOf={colorOf} onOpenAccount={onOpenAccount} m={m} />
+      <Meter
+        timeline={timeline}
+        poolWindow={pool}
+        subWindows={subWindows}
+        now={now}
+        colorOf={colorOf}
+        onOpenAccount={onOpenAccount}
+        m={m}
+      />
       <View>
         <Pressable
           accessibilityRole="button"
@@ -132,6 +189,11 @@ export function PoolTimelineCard({
               <AccountRow
                 key={account.member.account.key}
                 account={account}
+                poolWindow={pool}
+                subReadings={subMaps.map(({ sub, byKey }) => ({
+                  label: sub.shortLabel,
+                  usedPercent: byKey.get(account.member.account.key)?.usedPercent ?? null,
+                }))}
                 color={colorOf(account)}
                 now={now}
                 onOpenAccount={onOpenAccount}
@@ -146,13 +208,15 @@ export function PoolTimelineCard({
 
 interface MeterProps {
   readonly timeline: PoolTimeline;
+  readonly poolWindow: LimitPoolWindow;
+  readonly subWindows: readonly ProviderSubWindow[];
   readonly now: number;
   readonly colorOf: (account: PoolTimelineAccount) => string;
-  readonly onOpenAccount: (account: LimitAccount) => void;
+  readonly onOpenAccount: (account: LimitAccount, window?: LimitPoolWindow) => void;
   readonly m: Messages;
 }
 
-function Meter({ timeline, now, colorOf, onOpenAccount, m }: MeterProps) {
+function Meter({ timeline, poolWindow, subWindows, now, colorOf, onOpenAccount, m }: MeterProps) {
   const gt = useGT();
   const { height: windowHeight } = useWindowDimensions();
   const height = Math.round(Math.min(440, Math.max(260, windowHeight * 0.55)));
@@ -174,18 +238,43 @@ function Meter({ timeline, now, colorOf, onOpenAccount, m }: MeterProps) {
     if (entry.top + LABEL_HEIGHT > limit) entry.top = Math.max(0, limit - LABEL_HEIGHT);
     limit = entry.top - 6;
   }
-  const open = (account: PoolTimelineAccount) => onOpenAccount(account.member.account);
+  const open = (account: PoolTimelineAccount, win: LimitPoolWindow = poolWindow) =>
+    onOpenAccount(account.member.account, win);
   const filled = timeline.accounts.reduce((sum, account) => sum + account.used, 0);
+  const totalBarsWidth = BAR_WIDTH + subWindows.length * (SUB_BAR_WIDTH + SUB_BAR_GAP);
   return (
     <View>
-      <View className="flex-row">
+      <View className="flex-row items-end">
         <View className="flex-1" />
-        <Text
-          className="text-center text-xs text-foreground-muted"
-          style={{ width: RULER_WIDTH, marginRight: BAR_WIDTH + 3 + SCALE_WIDTH }}
-        >
+        <Text className="text-center text-xs text-foreground-muted" style={{ width: RULER_WIDTH }}>
           {timelineSpanText(timeline.span, m)}
         </Text>
+        <View
+          className="flex-row items-end"
+          style={{ width: totalBarsWidth + 3 + SCALE_WIDTH, paddingLeft: 3 }}
+        >
+          {subWindows.length > 0 ? (
+            <>
+              <Text
+                numberOfLines={1}
+                className="text-center text-[10px] text-foreground-muted"
+                style={{ width: BAR_WIDTH }}
+              >
+                {poolWindow.label}
+              </Text>
+              {subWindows.map((sub) => (
+                <Text
+                  key={`${sub.window.kind}:${sub.window.id}`}
+                  numberOfLines={1}
+                  className="text-center text-[10px] text-foreground-muted"
+                  style={{ width: SUB_BAR_WIDTH, marginLeft: SUB_BAR_GAP }}
+                >
+                  {sub.shortLabel}
+                </Text>
+              ))}
+            </>
+          ) : null}
+        </View>
       </View>
       <View className="flex-row" style={{ height }}>
         <View className="min-w-0 flex-1">
@@ -306,6 +395,7 @@ function Meter({ timeline, now, colorOf, onOpenAccount, m }: MeterProps) {
               <UsedSegment
                 key={account.member.account.key}
                 account={account}
+                barWidth={BAR_WIDTH}
                 color={colorOf(account)}
                 size={Math.max(2, (account.used * height) / 100 - 2)}
                 onPress={() => open(account)}
@@ -334,6 +424,57 @@ function Meter({ timeline, now, colorOf, onOpenAccount, m }: MeterProps) {
             </View>
           ) : null}
         </View>
+        {subWindows.map((sub) => {
+          const subFilled = sub.timeline.accounts.reduce((sum, account) => sum + account.used, 0);
+          return (
+            <View
+              key={`${sub.window.kind}:${sub.window.id}`}
+              accessibilityRole="image"
+              accessibilityLabel={`${sub.shortLabel} · ${gt`Pool ${{ used: sub.timeline.usedPercent }}% used: ${{
+                accounts: sub.timeline.accounts
+                  .map((account) => `${accountName(account)} ${percentText(account.usedPercent)}`)
+                  .join(", "),
+              }}`}`}
+              className="flex-col-reverse items-center gap-0.5"
+              style={{ width: SUB_BAR_WIDTH, marginLeft: SUB_BAR_GAP, height }}
+            >
+              {sub.timeline.accounts.map((account) =>
+                account.used <= 0 ? null : (
+                  <UsedSegment
+                    key={account.member.account.key}
+                    account={account}
+                    barWidth={SUB_BAR_WIDTH}
+                    slim
+                    color={colorOf(account)}
+                    size={Math.max(2, (account.used * height) / 100 - 2)}
+                    onPress={() => open(account, sub.window)}
+                  />
+                ),
+              )}
+              {subFilled < 99.95 ? (
+                <View className="min-h-0 w-full flex-1 flex-col-reverse gap-0.5 overflow-hidden rounded bg-subtle">
+                  {sub.timeline.accounts.map((account) =>
+                    account.free <= 0 ? null : (
+                      <Pressable
+                        key={account.member.account.key}
+                        accessibilityRole="button"
+                        accessibilityLabel={gt`${{ account: accountName(account) }}: ${{ left: Math.round(100 - account.usedPercent) }}% left`}
+                        onPress={() => open(account, sub.window)}
+                        className="min-h-0 w-full"
+                        style={{
+                          flexGrow: account.free,
+                          flexBasis: 0,
+                          borderRightWidth: 3,
+                          borderRightColor: `${colorOf(account)}80`,
+                        }}
+                      />
+                    ),
+                  )}
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
         <View style={{ width: SCALE_WIDTH, height }} pointerEvents="none">
           {timeline.edges.map((edge, index) => {
             const y = yOf(edge / 100);
@@ -354,7 +495,7 @@ function Meter({ timeline, now, colorOf, onOpenAccount, m }: MeterProps) {
         <View className="flex-1" />
         <Text
           className="text-center text-xs text-foreground-muted"
-          style={{ width: RULER_WIDTH, marginRight: BAR_WIDTH + 3 + SCALE_WIDTH }}
+          style={{ width: RULER_WIDTH, marginRight: totalBarsWidth + 3 + SCALE_WIDTH }}
         >
           {gt({ context: "start of the usage timeline" })`now`}
         </Text>
@@ -365,18 +506,22 @@ function Meter({ timeline, now, colorOf, onOpenAccount, m }: MeterProps) {
 
 function UsedSegment({
   account,
+  barWidth,
+  slim = false,
   color,
   size,
   onPress,
 }: {
   readonly account: PoolTimelineAccount;
+  readonly barWidth: number;
+  readonly slim?: boolean;
   readonly color: string;
   readonly size: number;
   readonly onPress: () => void;
 }) {
   const gt = useGT();
   const patternId = useId().replace(/:/g, "");
-  const width = account.newSessions ? BAR_WIDTH + 10 : BAR_WIDTH;
+  const width = account.newSessions ? barWidth + (slim ? 4 : 10) : barWidth;
   return (
     <Pressable
       accessibilityRole="button"
@@ -421,7 +566,7 @@ function UsedSegment({
           <Rect width="100%" height="100%" fill={`url(#${patternId})`} />
         </Svg>
       ) : null}
-      {size >= 16 ? (
+      {size >= 16 && !slim ? (
         <Text
           numberOfLines={1}
           className="text-xs font-t3-bold tabular-nums"
@@ -447,15 +592,22 @@ function NewSessionsChip() {
 
 function AccountRow({
   account,
+  poolWindow,
+  subReadings,
   color,
   now,
   onOpenAccount,
   m,
 }: {
   readonly account: PoolTimelineAccount;
+  readonly poolWindow: LimitPoolWindow;
+  readonly subReadings: ReadonlyArray<{
+    readonly label: string;
+    readonly usedPercent: number | null;
+  }>;
   readonly color: string;
   readonly now: number;
-  readonly onOpenAccount: (account: LimitAccount) => void;
+  readonly onOpenAccount: (account: LimitAccount, window?: LimitPoolWindow) => void;
   readonly m: Messages;
 }) {
   const gt = useGT();
@@ -463,7 +615,14 @@ function AccountRow({
   const credits = limits.resetCredits?.availableCount ?? 0;
   const details = [
     plan,
-    gt`${{ used: Math.round(account.usedPercent) }}% used`,
+    subReadings.length > 0
+      ? `${poolWindow.label} ${percentText(account.usedPercent)}`
+      : gt`${{ used: Math.round(account.usedPercent) }}% used`,
+    ...subReadings.map((reading) =>
+      reading.usedPercent === null
+        ? `${reading.label} -`
+        : `${reading.label} ${percentText(reading.usedPercent)}`,
+    ),
     account.resetAt === null
       ? gt`reset unknown`
       : gt({ context: "when a usage window resets" })`resets ${{
@@ -474,7 +633,7 @@ function AccountRow({
     <Pressable
       accessibilityRole="button"
       accessibilityHint={gt`Show account details`}
-      onPress={() => onOpenAccount(account.member.account)}
+      onPress={() => onOpenAccount(account.member.account, poolWindow)}
       className="min-h-[44px] justify-center gap-0.5 py-1 active:opacity-60"
     >
       <View className="flex-row items-center gap-2">
@@ -494,5 +653,220 @@ function AccountRow({
         {details.join(" · ")}
       </Text>
     </Pressable>
+  );
+}
+
+/**
+ * Storefront Code (fork): one mobile card for a provider with multiple model-group buckets
+ * (e.g. Antigravity Gemini + Claude & GPT): one shared weekly timeline above compact bucket rows
+ * with inline 5-hour gauges.
+ */
+export function BucketedUsageCard({
+  layout,
+  now,
+  onOpenAccount,
+}: {
+  readonly layout: Extract<ProviderUsageLayout, { readonly kind: "buckets" }>;
+  readonly now: number;
+  readonly onOpenAccount: (account: LimitAccount, window: LimitPoolWindow) => void;
+}) {
+  const scheme = useAppearancePreferences().themeAppearance;
+  const colorBySeries = (series: number): string =>
+    POOL_SERIES_COLORS[scheme][series] ?? POOL_SERIES_COLORS[scheme][0];
+  const card = StyleSheet.flatten(useResolveClassNames("bg-grouped-card"))?.backgroundColor;
+  const m = useMessages();
+  const [rulerWidth, setRulerWidth] = useState(0);
+  return (
+    <View className="gap-3 rounded-[24px] border-continuous bg-grouped-card p-4">
+      <View onLayout={(event) => setRulerWidth(event.nativeEvent.layout.width)} className="gap-1">
+        {layout.pins.length > 0 ? (
+          <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
+            {layout.pins.map((pin) => (
+              <Pressable
+                key={pin.key}
+                accessibilityRole="button"
+                onPress={() => onOpenAccount(pin.account.member.account, pin.window)}
+                className="flex-row items-center gap-1.5 active:opacity-60"
+              >
+                <View
+                  className="size-2.5 rounded-full"
+                  style={{ backgroundColor: colorBySeries(pin.series) }}
+                />
+                <Text className="text-xs font-t3-medium tabular-nums text-foreground">
+                  {countdownText(pin.resetAt - now, m)}
+                </Text>
+                <Text className="text-xs text-foreground-muted">{pin.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        <View className="relative h-8 rounded bg-subtle">
+          {rulerWidth > 0
+            ? layout.bands.map((band) => (
+                <Fragment key={band.from}>
+                  {band.first ? null : (
+                    <View
+                      className="absolute top-0 bottom-0 w-px bg-border"
+                      style={{ left: band.from * rulerWidth }}
+                    />
+                  )}
+                  {(band.to - band.from) * rulerWidth >= 34 ? (
+                    <Text
+                      numberOfLines={1}
+                      className="absolute top-0.5 text-center text-[10px] text-foreground-muted"
+                      style={{
+                        left: band.from * rulerWidth,
+                        width: (band.to - band.from) * rulerWidth,
+                      }}
+                    >
+                      {timelineBandLabel(band, layout.unit)}
+                    </Text>
+                  ) : null}
+                </Fragment>
+              ))
+            : null}
+          {rulerWidth > 0
+            ? layout.pins.map((pin) => (
+                <Pressable
+                  key={pin.key}
+                  hitSlop={8}
+                  onPress={() => onOpenAccount(pin.account.member.account, pin.window)}
+                  className="absolute"
+                  style={{
+                    left: Math.max(
+                      0,
+                      Math.min(rulerWidth - DOT, pin.resetX * rulerWidth - DOT / 2),
+                    ),
+                    top: 14,
+                    width: DOT,
+                    height: DOT,
+                    borderRadius: DOT / 2,
+                    backgroundColor: colorBySeries(pin.series),
+                    borderWidth: 2,
+                    borderColor: typeof card === "string" ? card : "transparent",
+                  }}
+                />
+              ))
+            : null}
+        </View>
+      </View>
+      {layout.buckets.map((bucket) => (
+        <MobileBucketRow
+          key={bucket.id}
+          bucket={bucket}
+          color={colorBySeries(bucket.series)}
+          now={now}
+          onOpenAccount={onOpenAccount}
+          m={m}
+        />
+      ))}
+    </View>
+  );
+}
+
+function MobileBucketRow({
+  bucket,
+  color,
+  now,
+  onOpenAccount,
+  m,
+}: {
+  readonly bucket: ProviderBucket;
+  readonly color: string;
+  readonly now: number;
+  readonly onOpenAccount: (account: LimitAccount, window: LimitPoolWindow) => void;
+  readonly m: Messages;
+}) {
+  const gt = useGT();
+  const weekly = bucket.weekly;
+  const session = bucket.session;
+  const weeklyAccount = weekly?.timeline.accounts[0];
+  const sessionAccount = session?.timeline.accounts[0];
+  const expiring = weekly?.timeline.expiring ?? null;
+  const weeklyUsed = weekly?.timeline.usedPercent ?? 0;
+  const weeklyResetAt = weeklyAccount?.resetAt ?? null;
+  const sessionUsed = session?.timeline.usedPercent ?? 0;
+  const sessionResetAt = sessionAccount?.resetAt ?? null;
+  return (
+    <View className="gap-2 rounded-2xl bg-subtle p-3">
+      <View className="flex-row items-center justify-between gap-2">
+        <View className="min-w-0 flex-1 flex-row items-center gap-2">
+          <View className="size-2.5 rounded-[3px]" style={{ backgroundColor: color }} />
+          <Text numberOfLines={1} className="min-w-0 shrink text-sm font-t3-bold text-foreground">
+            {bucket.label}
+          </Text>
+        </View>
+        {weekly ? (
+          <Text className="text-lg font-t3-bold tabular-nums text-foreground">{weeklyUsed}%</Text>
+        ) : null}
+      </View>
+      <View className="flex-row flex-wrap items-center justify-between gap-2">
+        {weekly ? (
+          <Text className="text-xs tabular-nums text-foreground-muted">
+            {weeklyResetAt === null
+              ? gt`weekly · reset unknown`
+              : gt({ context: "when a weekly bucket resets" })`weekly · resets ${{
+                  when: resetTimeText(weeklyResetAt, now, undefined, m),
+                }}`}
+          </Text>
+        ) : null}
+        {session && sessionAccount ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onOpenAccount(sessionAccount.member.account, session.window)}
+            className="flex-row items-center gap-1.5 rounded-full bg-grouped-card px-2.5 py-1 active:opacity-60"
+          >
+            <Text className="text-xs text-foreground-muted">5h</Text>
+            <View className="h-1.5 w-7 overflow-hidden rounded-full bg-subtle">
+              <View
+                className="h-full rounded-full"
+                style={{
+                  backgroundColor: color,
+                  width: sessionUsed > 0 ? `${Math.max(8, sessionUsed)}%` : "0%",
+                }}
+              />
+            </View>
+            <Text className="text-xs font-t3-bold tabular-nums text-foreground">
+              {sessionUsed}%
+            </Text>
+            {sessionResetAt !== null ? (
+              <Text className="text-xs tabular-nums text-foreground-muted">
+                · {countdownText(sessionResetAt - now, m)}
+              </Text>
+            ) : null}
+          </Pressable>
+        ) : null}
+      </View>
+      {weekly && weeklyAccount ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => onOpenAccount(weeklyAccount.member.account, weekly.window)}
+          className="h-5 w-full overflow-hidden rounded bg-grouped-card active:opacity-80"
+        >
+          {weeklyUsed > 0 ? (
+            <View
+              className="h-full items-center justify-center rounded"
+              style={{
+                width: `${Math.min(100, weeklyUsed)}%`,
+                minWidth: 2,
+                backgroundColor: color,
+              }}
+            />
+          ) : null}
+        </Pressable>
+      ) : null}
+      {expiring ? (
+        <View className="flex-row items-center gap-1.5">
+          <SymbolView
+            name="exclamationmark.triangle"
+            size={13}
+            tintColorClassName="accent-warning-foreground"
+          />
+          <Text className="min-w-0 flex-1 text-xs font-t3-medium tabular-nums text-foreground">
+            {gt`Resets in ${{ countdown: countdownText(expiring.account.resetAt! - now, m) }} with ${{ left: expiring.leftPercent }}% still unused`}
+          </Text>
+        </View>
+      ) : null}
+    </View>
   );
 }

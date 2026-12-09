@@ -4,13 +4,14 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { formatResetsIn } from "./usageLimitsCopy.ts";
 
-import { collectLimitPools, type LimitAccount } from "./usageLimits.ts";
+import { collectLimitPools, displayLimitWindows, type LimitAccount } from "./usageLimits.ts";
 import {
   limitPercentText,
   limitPercentWithTimeText,
   limitWindowSummary,
   limitWindowTimeText,
   poolTimeline,
+  providerUsageLayout,
   shownPercent,
   resetTimeText,
   threadLimitWindows,
@@ -138,10 +139,115 @@ describe("poolTimeline", () => {
       ]);
 
     expect(poolTimeline(pool(80), now).expiring?.leftPercent).toBe(20);
+    expect(poolTimeline(pool(12.4355137348175), now).expiring?.leftPercent).toBe(88);
     expect(poolTimeline(pool(95), now).expiring).toBeNull();
     expect(
       poolTimeline(sessionPool([account("a", undefined, [session])]), now).expiring,
     ).toBeNull();
+  });
+
+  it("keeps account colors consistent across windows when a sub-window misses an account", () => {
+    const accounts = [
+      account("a@example.com", "Ultra", [
+        weekly,
+        { ...weekly, id: "seven_day_fable", label: "Weekly · Fable", usedPercent: 36 },
+      ]),
+      account("b@example.com", "Ultra", [weekly]),
+      account("c@example.com", "Ultra", [
+        weekly,
+        { ...weekly, id: "seven_day_fable", label: "Weekly · Fable", usedPercent: 36 },
+      ]),
+    ];
+    const [pool] = collectLimitPools(accounts, now);
+    const layout = providerUsageLayout(pool!, displayLimitWindows(pool!), now);
+    expect(layout.kind).toBe("paired");
+    if (layout.kind !== "paired") return;
+    const weeklySeries = new Map(
+      layout.timeline.accounts.map((entry) => [entry.member.account.key, entry.series]),
+    );
+    const fableSeries = new Map(
+      layout.subWindows[0]!.timeline.accounts.map((entry) => [
+        entry.member.account.key,
+        entry.series,
+      ]),
+    );
+    expect(fableSeries.get("a@example.com")).toBe(weeklySeries.get("a@example.com"));
+    expect(fableSeries.get("c@example.com")).toBe(weeklySeries.get("c@example.com"));
+  });
+});
+
+describe("providerUsageLayout", () => {
+  it("pairs Claude weekly and scoped Fable into one card", () => {
+    const fable = { ...weekly, id: "seven_day_fable", label: "Weekly · Fable", usedPercent: 36 };
+    const accounts = [
+      account("a@example.com", "Ultra", [{ ...weekly, usedPercent: 100 }, fable]),
+      account("b@example.com", "Ultra", [{ ...weekly, usedPercent: 76 }, fable]),
+      account("c@example.com", "Ultra", [
+        { ...weekly, usedPercent: 0 },
+        { ...fable, usedPercent: 0 },
+      ]),
+    ];
+    const [pool] = collectLimitPools(accounts, now);
+    const layout = providerUsageLayout(pool!, displayLimitWindows(pool!), now);
+    expect(layout.kind).toBe("paired");
+    if (layout.kind !== "paired") return;
+    expect(layout.primary.id).toBe("seven_day");
+    expect(layout.subWindows).toHaveLength(1);
+    expect(layout.subWindows[0]!.shortLabel).toBe("Fable");
+    expect(layout.subWindows[0]!.timeline.usedPercent).toBe(24);
+    expect(layout.extras).toEqual([]);
+  });
+
+  it("groups Antigravity into one card with Gemini first and Claude & GPT second", () => {
+    const agyAccount: LimitAccount = {
+      ...account("antigravity", "Google account", [
+        {
+          id: "3p-5h",
+          kind: "session",
+          label: "Claude and GPT models · 5-hour",
+          usedPercent: 0,
+          windowDurationMins: 300,
+        },
+        {
+          id: "gemini-5h",
+          kind: "session",
+          label: "Gemini Models · 5-hour",
+          usedPercent: 1,
+          windowDurationMins: 300,
+          resetsAt: "2026-09-03T15:56:00.000Z",
+        },
+        {
+          id: "3p-weekly",
+          kind: "weekly",
+          label: "Claude and GPT models · Weekly",
+          usedPercent: 12.4355137348175,
+          windowDurationMins: 7 * 24 * 60,
+          resetsAt: "2026-09-04T09:19:00.000Z",
+        },
+        {
+          id: "gemini-weekly",
+          kind: "weekly",
+          label: "Gemini Models · Weekly",
+          usedPercent: 13,
+          windowDurationMins: 7 * 24 * 60,
+          resetsAt: "2026-09-07T07:02:00.000Z",
+        },
+      ]),
+      driver: ProviderDriverKind.make("antigravity"),
+    };
+    const [pool] = collectLimitPools([agyAccount], now);
+    const layout = providerUsageLayout(pool!, displayLimitWindows(pool!), now);
+    expect(layout.kind).toBe("buckets");
+    if (layout.kind !== "buckets") return;
+    expect(layout.buckets.map((bucket) => bucket.id)).toEqual(["gemini", "3p"]);
+    expect(layout.buckets.map((bucket) => bucket.shortLabel)).toEqual(["Gemini", "Claude & GPT"]);
+    expect(layout.buckets[0]!.weekly?.timeline.usedPercent).toBe(13);
+    expect(layout.buckets[0]!.session?.timeline.usedPercent).toBe(1);
+    expect(layout.buckets[1]!.weekly?.timeline.usedPercent).toBe(12);
+    expect(layout.buckets[1]!.weekly?.timeline.expiring?.leftPercent).toBe(88);
+    expect(layout.buckets[1]!.session?.timeline.usedPercent).toBe(0);
+    // Pins follow chronological reset order even though Gemini renders first below.
+    expect(layout.pins.map((pin) => pin.key)).toEqual(["3p", "gemini"]);
   });
 });
 

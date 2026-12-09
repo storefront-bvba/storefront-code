@@ -2997,8 +2997,8 @@
   "e64a058cde21bcdc": "Uppdatera klienten och servern till kompatibla versioner.",
   "2682ac8c9cb59733": "Uppladdningen misslyckades. Tryck för att försöka igen.",
   "e8e07f50232cd188": "0 byte",
-  "afdd4f7405c2b82b": [["size"], " MB"],
   "355422b3b11276a5": [["size"], " kB"],
+  "afdd4f7405c2b82b": [["size"], " MB"],
   "de748d475a22455f": [["count"], " MB"],
   "6cb5e268412dbce5": [["count"], " kB"],
   "8393d630bdc22274": [
@@ -5698,11 +5698,59 @@
   ],
   "c654435483563cc5": "Använd återställning",
   "6db8626a6ba79629": "Det här löser in en kredit på ditt konto och nollställer de aktuella fönstren för hastighetsbegränsning. Det går inte att ångra.",
+  "21335ed3688b8d2a": ["at ", ["time"]],
   "83f1507db48c66df": "återställs nu",
   "f7824e97228dad3e": "Återställs strax",
-  "39adbae8d6cc5a6e": ["om ", ["duration"]],
-  "ef8e07afd76da1f0": ["↻ ", ["duration"]],
-  "cae675e4fe1f0bae": ["återställs om ", ["duration"]],
+  "dfbd9f5781833cd3": ["↻ ", ["when"]],
+  "b957cdf8c834a529": ["resets ", ["when"]],
+  "0f31682a17c49180": [["used"], "% used"],
+  "b7d2b3e87fd73e81": [["remaining"], " % kvar"],
+  "239ef2c4485ab0b6": [["elapsed"], "% of the window passed"],
+  "95937b8d260b6a03": [["timeLeft"], "% of the window left"],
+  "4817dcff4ca87b3a": [["elapsed"], "% used by now"],
+  "9915572f1f5d2fac": [["timeLeft"], "% left by now"],
+  "350946b84b031104": [["used"], "% used · ", ["elapsed"], "% of the window passed"],
+  "6977df3fb154ad9c": [["remaining"], "% left · ", ["timeLeft"], "% of the window left"],
+  "e0baa87d79ec7ed5": [["label"], ": ", ["used"], "% used, ", ["resetsIn"]],
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% used"],
+  "c6a237b11c869d4d": [
+    ["label"],
+    ": ",
+    ["used"],
+    "% used, ",
+    ["elapsed"],
+    "% of the window passed, ",
+    ["resetsIn"]
+  ],
+  "6f3e3c2077c66ad0": [
+    ["label"],
+    ": ",
+    ["used"],
+    "% used, ",
+    ["elapsed"],
+    "% of the window passed"
+  ],
+  "db30cb90467b0d08": [["label"], ": ", ["remaining"], "% left, ", ["resetsIn"]],
+  "2e9a6585b67178ab": [["label"], ": ", ["remaining"], "% left"],
+  "c87fc6747c147890": [
+    ["label"],
+    ": ",
+    ["remaining"],
+    "% left, ",
+    ["timeLeft"],
+    "% of the window left, ",
+    ["resetsIn"]
+  ],
+  "d5f8adfb2413e4cc": [
+    ["label"],
+    ": ",
+    ["remaining"],
+    "% left, ",
+    ["timeLeft"],
+    "% of the window left"
+  ],
+  "3ee753671f77a295": ["+", ["hours"], "h"],
+  "e9eb255f9cb87444": ["+", ["days"], "d"],
   "5c9546c1890c92e4": "Inställningar",
   "5fc39e81d8249875": "Miljöer",
   "3d57efc5e941cd4b": "Trådar",
@@ -5714,6 +5762,7 @@
   "c77fb2068a5a56ec": "Leverantörer",
   "bc8eac5a8919c85d": "Underhåll",
   "09c824c2dfe2fb8c": "Aviseringar",
+  "e1efba42a6037f4a": "Sleep & wake",
   "b9048fe222bb7936": "Om",
   "92d06a062c5b5236": "Lägg till miljö",
   "816a5b426cba009e": "Arkiv",
@@ -6553,6 +6602,8 @@
   "4489e5aa60e36321": "Agentens arbete misslyckades",
   "1e214b4c22f50149": "Agentens arbete slutfördes",
   "6b2f7deb47aa1b0f": "Agentstatus inaktuell",
+  "3081275d0c412a21": "Asleep",
+  "f61d080e09a5a483": "Host asleep",
   "12e4510bcfeef6b2": "Godkännande",
   "7d9704d50fa99df2": "Indata",
   "9a26c77caf8469e4": "Inga aktiva agenter",
@@ -6604,7 +6655,6 @@
   "b41df0905d0e909e": "Ingen sessionsgräns rapporterades",
   "8860c743bf0b5088": "Ingen veckogräns rapporterades",
   "ade298c5abfaf274": "Kvar av prenumerationen",
-  "b7d2b3e87fd73e81": [["remaining"], " % kvar"],
   "a26f876cc8f667d8": [["window"], " · ", ["remaining"], " % kvar"],
   "5e206ced69aaa900": "kvar",
   "8ad66136ad90dd4a": "Saknas",
@@ -7269,11 +7319,6 @@
   "4999654db9f660b2": "Tillbaka till dokumentet",
   "5957c075ecbc3906": "Förhandsvisningen misslyckades",
   "c93f1b3dfbe58a92": "För stor för att bläddra i här",
-  "c1d2d725cc63205d": [
-    "Bläddring fungerar upp till ",
-    ["size"],
-    ". Spara ZIP-filen för att öppna den i en annan app."
-  ],
   "ea130b171ebcb8cd": "Nedladdningen avbröts",
   "bde787813659d239": "ZIP-filen laddades inte ned. Försök igen för att lista dess filer.",
   "b401dc3c2f7e61bb": "Kunde inte ladda ned ZIP-filen",
@@ -7293,6 +7338,11 @@
     " med den här anslutningen."
   ],
   "38c6c6f018794713": "Laddar ned ZIP-filen så att dess filer kan listas.",
+  "c1d2d725cc63205d": [
+    "Bläddring fungerar upp till ",
+    ["size"],
+    ". Spara ZIP-filen för att öppna den i en annan app."
+  ],
   "d54c1e5dcbd19298": "Filtrera filer i ZIP",
   "1b3dad9b33723237": [
     [
@@ -7683,6 +7733,7 @@
   "e5303c69b96c06dc": "Granska ändringar",
   "d06b4f34bb41ab30": "Kopiera PR-länk eller tråd",
   "ee6c5844f9bfa854": "Dela med en gäst",
+  "37217296b2d03faf": "Flytta till projekt…",
   "338147cdb95ab166": "Fortsätt på en annan dator",
   "4e5476e3ca5fb3ab": ["Ny tråd · ", ["environment"]],
   "f101ed3586e8039c": "Stäng kommandopaletten",
@@ -7725,6 +7776,7 @@
   "b7dc7d87177ab427": "Projektet skapades men har inte nått den här enheten än. Det visas i projektlistan när anslutningen har kommit ikapp.",
   "f547f83be0bbe900": "Skapat utan en första commit",
   "9311d191093f2b50": ["Kunde inte skapa ", ["provider"], "-repot"],
+  "3b89afbe41e33667": "Sökväg till mappen",
   "ea5758af01cd62b9": "Starta eller återanslut en miljö innan du lägger till ett projekt.",
   "e0d8f72e5eb2c0a9": [["provider"], "-repo"],
   "50202720d8a9c7b6": "Klona från en fjärr-URL",
@@ -7748,6 +7800,9 @@
   "47d6ff1f1ce9259b": "Skapa projekt",
   "773b27e0db18f18e": "Lägg till befintligt projekt",
   "ba013365eeb16a3c": "Öppna en mapp eller klona ett repo",
+  "a2b6a9bf7a33afb7": "Byt projektmapp",
+  "e7bd97e7e42f893c": "Välj en arbetsmapp",
+  "39db243430e8a76e": "Använd mapp",
   "a0f6a0dbc5d114e1": "Ett meddelande väntar fortfarande på att skickas från den här enheten. Skicka eller kasta det först.",
   "36ece9a6a959f73c": "Det gick inte att starta kloningen.",
   "314c0ce228e82d6e": "Mål för kloning",
@@ -10187,6 +10242,10 @@
   "9689e15f797be904": "parkoppla",
   "e1bd85c4f298dc02": "lägg till miljö",
   "b7fb5519c4fee282": "fjärr",
+  "7d6e6ed15bd8ac9e": "sleep",
+  "613b0565b7a53fb4": "wake",
+  "25104099029e2e7d": "stay awake",
+  "9853424ac6c08950": "suspend",
   "5de16c52eebfced6": "push",
   "5cd5f0f321150acb": "aviseringar",
   "c72e241accfe5c70": "liveaktivitet",
@@ -10999,6 +11058,7 @@
   "2d70e3b344c65591": "Konversationen kunde inte visas",
   "84f4cf2931251360": "Skicka feedback för att avböja den här begäran",
   "071b8c1c6ac06f60": "Skicka ett meddelande för att avböja och styra om agenten",
+  "4cf9f622f256004d": "Arbetsmappen saknas",
   "3931dd33281646aa": "Startar uppgiften…",
   "1e4799a24780496c": "Kopiera promptlänk",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " token"],
@@ -11319,6 +11379,8 @@
   "fb66d39aaa1fec32": ["Öppna sidochatten ", ["title"], ", behöver godkännande"],
   "3ed6c4abd72e6b31": ["Öppna sidochatten ", ["title"], ", behöver indata"],
   "0393de22f4c75ab3": "Sidochattar",
+  "3136a9f6f0bb6dcf": ["Usage limits: ", ["windows"]],
+  "ac7189377dd1adfd": "Shows this thread's usage limits",
   "7f2677966de2725a": ["Arbetsflödet ", ["label"], ", ", ["status"]],
   "f59949f88261d67a": "Fäller ihop arbetsflödet",
   "b176915355b94aa1": "Öppnar den aktuella fasen",
@@ -11359,6 +11421,16 @@
   ],
   "ad759f5617a56aad": "Dess tråd är inte tillgänglig än",
   "2a61b633ec5035a5": "Inga agenter än",
+  "16b4c53c12aac779": "Välj mapp",
+  "73ec94623d406aa9": "Fortsätt utan projekt",
+  "82bae19370780d87": "Kontrollera igen",
+  "498701a5b08b60f0": "Flytta tråden till ett projekt",
+  "fcd156036dc2d6e9": "Det gick inte att byta arbetsyta.",
+  "6984eaf8ef935d1e": "Flytta tråd",
+  "0ee67c40e79362f8": "Arbetsmappen saknas",
+  "2df76011417604dd": "Tråden fortsätter i en tom mapp. Konversationen finns kvar här.",
+  "9ed416604a3e6a5f": "Konversationen följer med tråden. Filerna ligger kvar i den nuvarande mappen.",
+  "6837963e9a802a65": "Nuvarande mapp",
   "d78f456d2f703d4b": ["Återupptas ", ["date"], "."],
   "d9bd02973d2041d5": ["Återställdes ", ["date"], "."],
   "08dda9f2f412fd4b": ["Återställs ", ["date"], "."],
@@ -11783,69 +11855,6 @@
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Tillåt",
   "25c7d7571a5d3ccf": "Tillåt inte",
-  "b00acc791a8e0a29": "Före takten",
-  "552e139c0166cffe": "I takt",
-  "e9a32d3bc6c4b17d": "Under takten",
-  "b6ce3d3b43671157": "Konto",
-  "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], " % kvar"],
-  "10dd7f02db88e9bd": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % kvar, ",
-    ["timeLeft"],
-    " % av fönstret kvar"
-  ],
-  "94cdb67e3a37baf6": "Visa kontodetaljer",
-  "4dc2eff55b627972": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % kvar, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " återställningskredit sparad"],
-        "other": [["credits"], " återställningskrediter sparade"]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % kvar, ",
-    ["resetsIn"]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % kvar, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " återställningskredit sparad"],
-        "other": [["credits"], " återställningskrediter sparade"]
-      }
-    ]
-  ],
   "748868c96e771b99": "Välj en miljö för att se gränser.",
   "51aa0219340d940c": "Ingen leverantör i de valda miljöerna rapporterar abonnemangsgränser.",
   "1d27750e85c2b8dc": "Konto",
@@ -11853,21 +11862,6 @@
   "9028c87074e02483": "Visa kontots e-postadress",
   "fb2fe827fc0ce688": "Inloggad",
   "689e6589f69aad05": "Källa",
-  "15e5138588b1ae1d": [
-    {
-      "t": "Text",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " %"
-      ]
-    },
-    " ",
-    "kvar"
-  ],
   "ef6f24ec951d5f6b": [
     {
       "i": 1,
@@ -11876,6 +11870,13 @@
     " kunde inte uppdatera gränserna. Visar de senast kända värdena."
   ],
   "726ece0c7139ce8a": "Kontot rapporterar inte längre gränser i de valda miljöerna.",
+  "e888395725d21116": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% used"
+  ],
   "3ef5c308620f2dd2": [
     {
       "i": 1,
@@ -11890,6 +11891,14 @@
       "i": 1,
       "v": "v"
     }
+  ],
+  "e38451cf750023a4": [
+    "Even pace: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% used by now"
   ],
   "d0c561575b60fb4c": [
     "Jämn takt: ",
@@ -11917,10 +11926,9 @@
   "24b652dda26e8062": "Krediten har redan lösts in.",
   "490557ab1227b83b": "Använda en återställningskredit?",
   "29178d667d6088bb": "Använd kredit",
-  "960c41b8acd78b7a": "återställs nu",
   "7fc8f79fcdf6155a": ["↻ +", ["percent"], " % nu"],
   "1072a927e7f1d2be": ["↻ +", ["percent"], " % Återställs strax"],
-  "1375fbce39327151": ["↻ +", ["percent"], " % om ", ["duration"]],
+  "9a233a25dcfbe5c9": ["↻ +", ["percent"], "% ", ["when"]],
   "79846f578813afa9": "Dölj kontoetikett",
   "405bf172f0f71621": "Visa kontoetikett",
   "5994784ab1680709": "Använder…",
@@ -12162,6 +12170,28 @@
   "ae256243ff39801c": "Ett arbetsflöde knyter ihop agenter, kod, scheman och frågor till dig i en enda körning som överlever omstarter. Skriv ett på din dator, under Arbetsflöden och sedan Definitioner.",
   "4a5656545d7afcc7": "Alla typer",
   "4ac409f8bf70ce6e": "Övrigt",
+  "b84a59110f7d4080": ["in ", ["countdown"]],
+  "7fd6a05c275f10ca": [
+    ["account"],
+    " resets in ",
+    ["countdown"],
+    " with ",
+    ["left"],
+    "% still unused"
+  ],
+  "8dbe371b9eef317a": [["account"], " resets in ", ["countdown"]],
+  "94cdb67e3a37baf6": "Visa kontodetaljer",
+  "aa0796a3063cf652": ["Pool ", ["used"], "% used: ", ["accounts"]],
+  "885f2f2cd08d528a": [["account"], ": ", ["left"], "% left"],
+  "9527501c33da654f": "now",
+  "85f2d8cddcffcf71": [["account"], ": ", ["used"], "% used"],
+  "8ef4f4f930e93060": "new sessions",
+  "93e3a4e32d39fb29": "reset unknown",
+  "279860c03390c448": "weekly · reset unknown",
+  "1d59de195178938a": ["weekly · resets ", ["when"]],
+  "66905644d76a1226": ["Resets in ", ["countdown"], " with ", ["left"], "% still unused"],
+  "5510d0684cfef318": "used",
+  "a2f483edaab67ae8": "Per account",
   "1cddd78588e82fc5": "Chattar",
   "e680f3baa388d993": "Sök ärenden",
   "f86e230035fbc5eb": "Filtrera ärenden",
@@ -12672,20 +12702,8 @@
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
   "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
-  "37217296b2d03faf": "Flytta till projekt…",
-  "3b89afbe41e33667": "Sökväg till mappen",
-  "a2b6a9bf7a33afb7": "Byt projektmapp",
-  "e7bd97e7e42f893c": "Välj en arbetsmapp",
-  "39db243430e8a76e": "Använd mapp",
-  "4cf9f622f256004d": "Arbetsmappen saknas",
-  "16b4c53c12aac779": "Välj mapp",
-  "73ec94623d406aa9": "Fortsätt utan projekt",
-  "82bae19370780d87": "Kontrollera igen",
-  "498701a5b08b60f0": "Flytta tråden till ett projekt",
-  "fcd156036dc2d6e9": "Det gick inte att byta arbetsyta.",
-  "6984eaf8ef935d1e": "Flytta tråd",
-  "0ee67c40e79362f8": "Arbetsmappen saknas",
-  "2df76011417604dd": "Tråden fortsätter i en tom mapp. Konversationen finns kvar här.",
-  "9ed416604a3e6a5f": "Konversationen följer med tråden. Filerna ligger kvar i den nuvarande mappen.",
-  "6837963e9a802a65": "Nuvarande mapp"
+  "c69f32a365fbe51f": "% left",
+  "364ddff1be53bcae": "% used",
+  "e0a46dc841b9886b": "Show in threads",
+  "f39183d2f047d9d0": "Show usage limits as the share left or the share used. Numbers and bars follow. Threads show their account's tightest limit in the top corner; tap it for all limits."
 }

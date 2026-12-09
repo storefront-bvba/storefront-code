@@ -1,4 +1,10 @@
-import { EnvironmentId, ProviderDriverKind, UsageLimitSourceId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  UsageLimitSourceId,
+  type ServerProvider,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -11,7 +17,13 @@ import { UsageLimitsPooled } from "./UsageLimitsPooled";
 const now = Date.parse("2026-11-29T13:00:00.000Z");
 const hours = (count: number) => new Date(now + count * 3_600_000).toISOString();
 
-function hubAccount(email: string, usedPercent: number, resetsAt: string, newSessions = false) {
+function hubAccount(
+  email: string,
+  usedPercent: number,
+  resetsAt: string,
+  newSessions = false,
+  fableUsedPercent?: number,
+) {
   return {
     id: `${email}.json`,
     driver: ProviderDriverKind.make("claudeAgent"),
@@ -29,6 +41,18 @@ function hubAccount(email: string, usedPercent: number, resetsAt: string, newSes
           resetsAt,
           windowDurationMins: 7 * 24 * 60,
         },
+        ...(fableUsedPercent !== undefined
+          ? [
+              {
+                id: "seven_day_fable",
+                kind: "weekly" as const,
+                label: "Weekly · Fable",
+                usedPercent: fableUsedPercent,
+                resetsAt,
+                windowDurationMins: 7 * 24 * 60,
+              },
+            ]
+          : []),
       ],
     },
   };
@@ -138,5 +162,138 @@ describe("UsageLimitsPooled pool timeline", () => {
 
     await screen.getByRole("button", { name: "mid@example.com: 97% used" }).click();
     await expect.element(page.getByText("Claude Ultra Subscription").first()).toBeVisible();
+  });
+
+  it("combines Claude Weekly and Fable into one card with a paired Fable sub-bar", async () => {
+    const pairedPresentations = new Map([
+      [
+        EnvironmentId.make("desk"),
+        {
+          entry: { target: { label: "Desk" } },
+          serverConfig: {
+            providers: [],
+            usageLimitSources: [
+              {
+                id: UsageLimitSourceId.make("hub"),
+                kind: "cliproxy" as const,
+                label: "Hub",
+                checkedAt: hours(-1),
+                accounts: [
+                  hubAccount("soon@example.com", 100, hours(57), false, 36),
+                  hubAccount("mid@example.com", 76, hours(83), true, 36),
+                  hubAccount("late@example.com", 0, hours(150), false, 0),
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    ]);
+
+    await using screen = await render(
+      <UsageLimitsPooled presentations={pairedPresentations} now={now} />,
+      { container: sized(900) },
+    );
+
+    await expect.element(screen.getByText("59%", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("24%", { exact: true })).toBeVisible();
+    await expect
+      .element(
+        screen.getByRole("img", {
+          name: "Fable · Pool 24% used: soon@example.com 36%, mid@example.com 36%, late@example.com 0%",
+        }),
+      )
+      .toBeVisible();
+
+    // Only one Per account collapsible for the combined Claude card.
+    const toggles = screen.getByRole("button", { name: "Per account" });
+    expect(toggles.elements()).toHaveLength(1);
+    await toggles.click();
+    await expect.element(screen.getByText("late@example.com", { exact: true })).toBeVisible();
+  });
+
+  it("combines Antigravity into one card with Gemini first, Claude & GPT second, and rounded warning", async () => {
+    const antigravityProvider: ServerProvider = {
+      instanceId: ProviderInstanceId.make("antigravity"),
+      driver: ProviderDriverKind.make("antigravity"),
+      displayName: "Antigravity",
+      enabled: true,
+      installed: true,
+      version: "1.5.22",
+      status: "ready",
+      auth: { status: "authenticated", label: "Google account" },
+      checkedAt: hours(-1),
+      models: [],
+      slashCommands: [],
+      skills: [],
+      usageLimits: {
+        checkedAt: hours(-1),
+        windows: [
+          {
+            id: "3p-5h",
+            kind: "session",
+            label: "Claude and GPT models · 5-hour",
+            usedPercent: 0,
+            windowDurationMins: 300,
+          },
+          {
+            id: "gemini-5h",
+            kind: "session",
+            label: "Gemini Models · 5-hour",
+            usedPercent: 1,
+            resetsAt: hours(4),
+            windowDurationMins: 300,
+          },
+          {
+            id: "3p-weekly",
+            kind: "weekly",
+            label: "Claude and GPT models · Weekly",
+            usedPercent: 12.4355137348175,
+            resetsAt: hours(21.65),
+            windowDurationMins: 7 * 24 * 60,
+          },
+          {
+            id: "gemini-weekly",
+            kind: "weekly",
+            label: "Gemini Models · Weekly",
+            usedPercent: 13,
+            resetsAt: hours(91),
+            windowDurationMins: 7 * 24 * 60,
+          },
+        ],
+      },
+    };
+    const agyPresentations = new Map([
+      [
+        EnvironmentId.make("desk"),
+        {
+          entry: { target: { label: "Desk" } },
+          serverConfig: {
+            providers: [antigravityProvider],
+            usageLimitSources: [],
+          },
+        },
+      ],
+    ]);
+
+    await using screen = await render(
+      <UsageLimitsPooled presentations={agyPresentations} now={now} />,
+      { container: sized(900) },
+    );
+
+    const geminiEl = screen.getByText("Gemini Models", { exact: true }).element();
+    const claudeGptEl = screen.getByText("Claude and GPT models", { exact: true }).element();
+    expect(geminiEl.compareDocumentPosition(claudeGptEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    await expect
+      .element(screen.getByText("Resets in 21h 39m with 88% still unused", { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Gemini Models 5-hour: 1% used" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Claude and GPT models 5-hour: 0% used" }))
+      .toBeVisible();
   });
 });

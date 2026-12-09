@@ -3048,8 +3048,8 @@
   "e64a058cde21bcdc": "Aktualisiere Client und Server auf kompatible Versionen.",
   "2682ac8c9cb59733": "Upload fehlgeschlagen. Zum Wiederholen tippen.",
   "e8e07f50232cd188": "0 Byte",
-  "afdd4f7405c2b82b": [["size"], " MB"],
   "355422b3b11276a5": [["size"], " KB"],
+  "afdd4f7405c2b82b": [["size"], " MB"],
   "de748d475a22455f": [["count"], " MB"],
   "6cb5e268412dbce5": [["count"], " KB"],
   "8393d630bdc22274": [
@@ -5793,11 +5793,59 @@
   ],
   "c654435483563cc5": "Reset einlösen",
   "6db8626a6ba79629": "Dadurch wird ein Guthaben auf deinem Konto eingelöst und die aktuellen Rate-Limit-Zeitfenster werden zurückgesetzt. Dies kann nicht rückgängig gemacht werden.",
+  "21335ed3688b8d2a": ["at ", ["time"]],
   "83f1507db48c66df": "wird jetzt zurückgesetzt",
   "f7824e97228dad3e": "Wird gleich zurückgesetzt",
-  "39adbae8d6cc5a6e": ["in ", ["duration"]],
-  "ef8e07afd76da1f0": ["↻ ", ["duration"]],
-  "cae675e4fe1f0bae": ["wird in ", ["duration"], " zurückgesetzt"],
+  "dfbd9f5781833cd3": ["↻ ", ["when"]],
+  "b957cdf8c834a529": ["resets ", ["when"]],
+  "0f31682a17c49180": [["used"], "% used"],
+  "b7d2b3e87fd73e81": [["remaining"], " % übrig"],
+  "239ef2c4485ab0b6": [["elapsed"], "% of the window passed"],
+  "95937b8d260b6a03": [["timeLeft"], "% of the window left"],
+  "4817dcff4ca87b3a": [["elapsed"], "% used by now"],
+  "9915572f1f5d2fac": [["timeLeft"], "% left by now"],
+  "350946b84b031104": [["used"], "% used · ", ["elapsed"], "% of the window passed"],
+  "6977df3fb154ad9c": [["remaining"], "% left · ", ["timeLeft"], "% of the window left"],
+  "e0baa87d79ec7ed5": [["label"], ": ", ["used"], "% used, ", ["resetsIn"]],
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% used"],
+  "c6a237b11c869d4d": [
+    ["label"],
+    ": ",
+    ["used"],
+    "% used, ",
+    ["elapsed"],
+    "% of the window passed, ",
+    ["resetsIn"]
+  ],
+  "6f3e3c2077c66ad0": [
+    ["label"],
+    ": ",
+    ["used"],
+    "% used, ",
+    ["elapsed"],
+    "% of the window passed"
+  ],
+  "db30cb90467b0d08": [["label"], ": ", ["remaining"], "% left, ", ["resetsIn"]],
+  "2e9a6585b67178ab": [["label"], ": ", ["remaining"], "% left"],
+  "c87fc6747c147890": [
+    ["label"],
+    ": ",
+    ["remaining"],
+    "% left, ",
+    ["timeLeft"],
+    "% of the window left, ",
+    ["resetsIn"]
+  ],
+  "d5f8adfb2413e4cc": [
+    ["label"],
+    ": ",
+    ["remaining"],
+    "% left, ",
+    ["timeLeft"],
+    "% of the window left"
+  ],
+  "3ee753671f77a295": ["+", ["hours"], "h"],
+  "e9eb255f9cb87444": ["+", ["days"], "d"],
   "5c9546c1890c92e4": "Einstellungen",
   "5fc39e81d8249875": "Umgebungen",
   "3d57efc5e941cd4b": "Threads",
@@ -5809,6 +5857,7 @@
   "c77fb2068a5a56ec": "Anbieter",
   "bc8eac5a8919c85d": "Wartung",
   "09c824c2dfe2fb8c": "Benachrichtigungen",
+  "e1efba42a6037f4a": "Sleep & wake",
   "b9048fe222bb7936": "Info",
   "92d06a062c5b5236": "Umgebung hinzufügen",
   "816a5b426cba009e": "Archiv",
@@ -6659,6 +6708,8 @@
   "4489e5aa60e36321": "Agentenarbeit fehlgeschlagen",
   "1e214b4c22f50149": "Agentenarbeit abgeschlossen",
   "6b2f7deb47aa1b0f": "Agentenstatus veraltet",
+  "3081275d0c412a21": "Asleep",
+  "f61d080e09a5a483": "Host asleep",
   "12e4510bcfeef6b2": "Genehmigung",
   "7d9704d50fa99df2": "Eingabe",
   "9a26c77caf8469e4": "Keine aktiven Agenten",
@@ -6710,7 +6761,6 @@
   "b41df0905d0e909e": "Kein Sitzungslimit gemeldet",
   "8860c743bf0b5088": "Kein Wochenlimit gemeldet",
   "ade298c5abfaf274": "Verbleibendes Abonnement",
-  "b7d2b3e87fd73e81": [["remaining"], " % übrig"],
   "a26f876cc8f667d8": [["window"], " · noch ", ["remaining"], " %"],
   "5e206ced69aaa900": "übrig",
   "8ad66136ad90dd4a": "k. A.",
@@ -7387,11 +7437,6 @@
   "4999654db9f660b2": "Zurück zum Dokument",
   "5957c075ecbc3906": "Vorschau fehlgeschlagen",
   "c93f1b3dfbe58a92": "Zu groß zum Durchsuchen",
-  "c1d2d725cc63205d": [
-    "Durchsuchen funktioniert bis ",
-    ["size"],
-    ". Speichere die ZIP-Datei, um sie in einer anderen App zu öffnen."
-  ],
   "ea130b171ebcb8cd": "Download abgebrochen",
   "bde787813659d239": "Die ZIP-Datei wurde nicht heruntergeladen. Versuch es erneut, um ihre Dateien aufzulisten.",
   "b401dc3c2f7e61bb": "Diese ZIP-Datei konnte nicht heruntergeladen werden",
@@ -7414,6 +7459,11 @@
     " bei dieser Verbindung."
   ],
   "38c6c6f018794713": "Die ZIP-Datei wird heruntergeladen, damit ihre Dateien aufgelistet werden können.",
+  "c1d2d725cc63205d": [
+    "Durchsuchen funktioniert bis ",
+    ["size"],
+    ". Speichere die ZIP-Datei, um sie in einer anderen App zu öffnen."
+  ],
   "d54c1e5dcbd19298": "Dateien in der ZIP-Datei filtern",
   "1b3dad9b33723237": [
     [
@@ -7813,6 +7863,7 @@
   "e5303c69b96c06dc": "Änderungen prüfen",
   "d06b4f34bb41ab30": "PR-Link oder Thread kopieren",
   "ee6c5844f9bfa854": "Mit Gast teilen",
+  "37217296b2d03faf": "In ein Projekt verschieben…",
   "338147cdb95ab166": "Auf einem anderen Rechner fortsetzen",
   "4e5476e3ca5fb3ab": ["Neuer Thread · ", ["environment"]],
   "f101ed3586e8039c": "Befehlspalette schließen",
@@ -7855,6 +7906,7 @@
   "b7dc7d87177ab427": "Das Projekt wurde erstellt, ist aber noch nicht auf diesem Gerät angekommen. Es erscheint in der Projektliste, sobald die Verbindung aufgeholt hat.",
   "f547f83be0bbe900": "Ohne ersten Commit erstellt",
   "9311d191093f2b50": ["Das ", ["provider"], "-Repository konnte nicht erstellt werden"],
+  "3b89afbe41e33667": "Ordnerpfad",
   "ea5758af01cd62b9": "Starte eine Umgebung oder verbinde sie erneut, bevor du ein Projekt hinzufügst.",
   "e0d8f72e5eb2c0a9": [["provider"], "-Repository"],
   "50202720d8a9c7b6": "Von einer Remote-URL klonen",
@@ -7878,6 +7930,9 @@
   "47d6ff1f1ce9259b": "Projekt erstellen",
   "773b27e0db18f18e": "Vorhandenes Projekt hinzufügen",
   "ba013365eeb16a3c": "Einen Ordner öffnen oder ein Repository klonen",
+  "a2b6a9bf7a33afb7": "Projektordner ändern",
+  "e7bd97e7e42f893c": "Arbeitsordner auswählen",
+  "39db243430e8a76e": "Ordner verwenden",
   "a0f6a0dbc5d114e1": "Auf diesem Gerät wartet noch eine Nachricht auf den Versand. Sende oder verwirf sie zuerst.",
   "36ece9a6a959f73c": "Das Klonen konnte nicht gestartet werden.",
   "314c0ce228e82d6e": "Klonziel",
@@ -10296,6 +10351,10 @@
   "9689e15f797be904": "koppeln",
   "e1bd85c4f298dc02": "umgebung hinzufügen",
   "b7fb5519c4fee282": "remote",
+  "7d6e6ed15bd8ac9e": "sleep",
+  "613b0565b7a53fb4": "wake",
+  "25104099029e2e7d": "stay awake",
+  "9853424ac6c08950": "suspend",
   "5de16c52eebfced6": "push",
   "5cd5f0f321150acb": "benachrichtigungen",
   "c72e241accfe5c70": "live-aktivität",
@@ -11131,6 +11190,7 @@
   "2d70e3b344c65591": "Die Unterhaltung konnte nicht angezeigt werden",
   "84f4cf2931251360": "Sende Feedback, um diese Anfrage abzulehnen",
   "071b8c1c6ac06f60": "Sende eine Nachricht, um abzulehnen und den Agenten umzulenken",
+  "4cf9f622f256004d": "Arbeitsordner fehlt",
   "3931dd33281646aa": "Aufgabe wird gestartet…",
   "1e4799a24780496c": "Prompt-Link kopieren",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " Tokens"],
@@ -11451,6 +11511,8 @@
   "fb66d39aaa1fec32": ["Nebenchat ", ["title"], " öffnen, Genehmigung erforderlich"],
   "3ed6c4abd72e6b31": ["Nebenchat ", ["title"], " öffnen, Eingabe erforderlich"],
   "0393de22f4c75ab3": "Nebenchats",
+  "3136a9f6f0bb6dcf": ["Usage limits: ", ["windows"]],
+  "ac7189377dd1adfd": "Shows this thread's usage limits",
   "7f2677966de2725a": ["Workflow ", ["label"], ", ", ["status"]],
   "f59949f88261d67a": "Klappt den Workflow ein",
   "b176915355b94aa1": "Öffnet die aktuelle Phase",
@@ -11491,6 +11553,16 @@
   ],
   "ad759f5617a56aad": "Sein Thread ist noch nicht verfügbar",
   "2a61b633ec5035a5": "Noch keine Agenten",
+  "16b4c53c12aac779": "Ordner auswählen",
+  "73ec94623d406aa9": "Ohne Projekt fortfahren",
+  "82bae19370780d87": "Erneut prüfen",
+  "498701a5b08b60f0": "Thread in ein Projekt verschieben",
+  "fcd156036dc2d6e9": "Der Arbeitsordner konnte nicht geändert werden.",
+  "6984eaf8ef935d1e": "Thread verschieben",
+  "0ee67c40e79362f8": "Arbeitsordner fehlt",
+  "2df76011417604dd": "Dieser Thread wird in einem leeren Ordner fortgesetzt. Der Gesprächsverlauf bleibt erhalten.",
+  "9ed416604a3e6a5f": "Der Gesprächsverlauf bleibt im Thread. Die Dateien bleiben in ihrem aktuellen Ordner.",
+  "6837963e9a802a65": "Aktueller Ordner",
   "d78f456d2f703d4b": ["Wird am ", ["date"], " fortgesetzt."],
   "d9bd02973d2041d5": ["Wurde am ", ["date"], " zurückgesetzt."],
   "08dda9f2f412fd4b": ["Wird am ", ["date"], " zurückgesetzt."],
@@ -11923,69 +11995,6 @@
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Erlauben",
   "25c7d7571a5d3ccf": "Nicht erlauben",
-  "b00acc791a8e0a29": "Über dem Tempo",
-  "552e139c0166cffe": "Im Tempo",
-  "e9a32d3bc6c4b17d": "Unter dem Tempo",
-  "b6ce3d3b43671157": "Konto",
-  "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], " % übrig"],
-  "10dd7f02db88e9bd": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % übrig, ",
-    ["timeLeft"],
-    " % des Zeitfensters übrig"
-  ],
-  "94cdb67e3a37baf6": "Kontodetails anzeigen",
-  "4dc2eff55b627972": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % übrig, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " Reset-Guthaben angespart"],
-        "other": [["credits"], " Reset-Guthaben angespart"]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % übrig, ",
-    ["resetsIn"]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % übrig, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " Reset-Guthaben angespart"],
-        "other": [["credits"], " Reset-Guthaben angespart"]
-      }
-    ]
-  ],
   "748868c96e771b99": "Wähle eine Umgebung, um Limits zu sehen.",
   "51aa0219340d940c": "Kein Anbieter in den ausgewählten Umgebungen meldet Abo-Limits.",
   "1d27750e85c2b8dc": "Konto",
@@ -11993,21 +12002,6 @@
   "9028c87074e02483": "Konto-E-Mail anzeigen",
   "fb2fe827fc0ce688": "Angemeldet",
   "689e6589f69aad05": "Quelle",
-  "15e5138588b1ae1d": [
-    "noch",
-    " ",
-    {
-      "t": "Text",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " %"
-      ]
-    }
-  ],
   "ef6f24ec951d5f6b": [
     {
       "i": 1,
@@ -12016,6 +12010,13 @@
     " konnte die Limits nicht aktualisieren. Die zuletzt bekannten Werte werden angezeigt."
   ],
   "726ece0c7139ce8a": "Dieses Konto meldet in den ausgewählten Umgebungen keine Limits mehr.",
+  "e888395725d21116": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% used"
+  ],
   "3ef5c308620f2dd2": [
     {
       "i": 1,
@@ -12030,6 +12031,14 @@
       "i": 1,
       "v": "v"
     }
+  ],
+  "e38451cf750023a4": [
+    "Even pace: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% used by now"
   ],
   "d0c561575b60fb4c": [
     "Gleichmäßiges Tempo: ",
@@ -12057,10 +12066,9 @@
   "24b652dda26e8062": "Dieses Guthaben wurde bereits eingelöst.",
   "490557ab1227b83b": "Ein Reset-Guthaben verwenden?",
   "29178d667d6088bb": "Guthaben verwenden",
-  "960c41b8acd78b7a": "wird jetzt zurückgesetzt",
   "7fc8f79fcdf6155a": ["↻ +", ["percent"], " % jetzt"],
   "1072a927e7f1d2be": ["↻ +", ["percent"], " % Wird gleich zurückgesetzt"],
-  "1375fbce39327151": ["↻ +", ["percent"], " % in ", ["duration"]],
+  "9a233a25dcfbe5c9": ["↻ +", ["percent"], "% ", ["when"]],
   "79846f578813afa9": "Kontobezeichnung ausblenden",
   "405bf172f0f71621": "Kontobezeichnung anzeigen",
   "5994784ab1680709": "Wird verwendet…",
@@ -12327,6 +12335,28 @@
   "ae256243ff39801c": "Ein Workflow verbindet Agenten, Code, Zeitpläne und Fragen an dich zu einer Ausführung, die Neustarts übersteht. Schreib einen auf deinem Computer, unter Workflows, dann Definitionen.",
   "4a5656545d7afcc7": "Alle Arten",
   "4ac409f8bf70ce6e": "Sonstige",
+  "b84a59110f7d4080": ["in ", ["countdown"]],
+  "7fd6a05c275f10ca": [
+    ["account"],
+    " resets in ",
+    ["countdown"],
+    " with ",
+    ["left"],
+    "% still unused"
+  ],
+  "8dbe371b9eef317a": [["account"], " resets in ", ["countdown"]],
+  "94cdb67e3a37baf6": "Kontodetails anzeigen",
+  "aa0796a3063cf652": ["Pool ", ["used"], "% used: ", ["accounts"]],
+  "885f2f2cd08d528a": [["account"], ": ", ["left"], "% left"],
+  "9527501c33da654f": "now",
+  "85f2d8cddcffcf71": [["account"], ": ", ["used"], "% used"],
+  "8ef4f4f930e93060": "new sessions",
+  "93e3a4e32d39fb29": "reset unknown",
+  "279860c03390c448": "weekly · reset unknown",
+  "1d59de195178938a": ["weekly · resets ", ["when"]],
+  "66905644d76a1226": ["Resets in ", ["countdown"], " with ", ["left"], "% still unused"],
+  "5510d0684cfef318": "used",
+  "a2f483edaab67ae8": "Per account",
   "1cddd78588e82fc5": "Chats",
   "e680f3baa388d993": "Issues durchsuchen",
   "f86e230035fbc5eb": "Issues filtern",
@@ -12844,20 +12874,8 @@
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool-Aufrufe im Chat",
   "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
-  "37217296b2d03faf": "In ein Projekt verschieben…",
-  "3b89afbe41e33667": "Ordnerpfad",
-  "a2b6a9bf7a33afb7": "Projektordner ändern",
-  "e7bd97e7e42f893c": "Arbeitsordner auswählen",
-  "39db243430e8a76e": "Ordner verwenden",
-  "4cf9f622f256004d": "Arbeitsordner fehlt",
-  "16b4c53c12aac779": "Ordner auswählen",
-  "73ec94623d406aa9": "Ohne Projekt fortfahren",
-  "82bae19370780d87": "Erneut prüfen",
-  "498701a5b08b60f0": "Thread in ein Projekt verschieben",
-  "fcd156036dc2d6e9": "Der Arbeitsordner konnte nicht geändert werden.",
-  "6984eaf8ef935d1e": "Thread verschieben",
-  "0ee67c40e79362f8": "Arbeitsordner fehlt",
-  "2df76011417604dd": "Dieser Thread wird in einem leeren Ordner fortgesetzt. Der Gesprächsverlauf bleibt erhalten.",
-  "9ed416604a3e6a5f": "Der Gesprächsverlauf bleibt im Thread. Die Dateien bleiben in ihrem aktuellen Ordner.",
-  "6837963e9a802a65": "Aktueller Ordner"
+  "c69f32a365fbe51f": "% left",
+  "364ddff1be53bcae": "% used",
+  "e0a46dc841b9886b": "Show in threads",
+  "f39183d2f047d9d0": "Show usage limits as the share left or the share used. Numbers and bars follow. Threads show their account's tightest limit in the top corner; tap it for all limits."
 }

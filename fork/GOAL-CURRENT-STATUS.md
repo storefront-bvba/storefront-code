@@ -168,7 +168,15 @@ patch, a PR, a sync, a decision, a finding.
       opening in the profile-less webapp (`packages/contracts/src/storefrontShell.ts`,
       `apps/server/src/storefront/shell/`, `apps/web/src/storefront/openExternal.ts`; tiny mounts in
       `environmentHttp.ts`, `index.ts`, `server.ts`, `localApi.ts`, `appInit.tsx`). Remote clients keep
-      native browser link opening. Not installed yet.
+      native browser link opening.
+  54. `fork:` one unified Usage card per provider (2026-12-09): Claude combines Weekly + scoped Fable
+      into a single card (shared timeline, paired Fable sub-bar beneath Weekly, one Per account table,
+      consistent account colors across windows); Antigravity combines all 4 windows into one card
+      (shared weekly timeline, Gemini Models first then Claude and GPT models, inline 5-hour gauge
+      per model group, rounded expiring unused %). Shared layout in `providerUsageLayout`
+      (`packages/shared/src/usageLimitsDisplay.ts`), web `apps/web/src/components/storefrontUsage/PoolTimelineCard.tsx`
+      and mobile `apps/mobile/src/storefront/usage/PoolTimelineCard.tsx`, mounted in their
+      `UsageLimitsPooled.tsx`. N1, N2.
 - **Run the guards** after every rebase: `node fork/scripts/check-telemetry.mjs` and
   `node fork/scripts/check-push-port.mjs` (upstream changed relay code that F5 copied). The Linux build runs
   it on the source, runs `fork/scripts/check-build.sh`, and checks its own archive with

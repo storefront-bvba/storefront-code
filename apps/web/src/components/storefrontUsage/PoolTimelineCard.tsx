@@ -1,7 +1,7 @@
-// Storefront Code (fork): a pooled limit drawn as the Expiring First status page draws it (Wouter,
-// 2026-11-29): a timeline from now to the end of the window with each account's reset on it, above
-// one bar where each account fills its share of the pool with what it used. Always reads as used.
-import type { LimitPoolWindow } from "@t3tools/shared/usageLimits";
+// Storefront Code (fork): unified per-provider usage cards drawn with the Expiring First timeline
+// meter (Wouter, 2026-11-29 / 2026-12-09): Claude combines Weekly + scoped Fable in one card;
+// Antigravity combines Gemini (first) and Claude & GPT Weekly + inline 5-hour gauges in one card.
+import type { LimitAccount, LimitPoolWindow } from "@t3tools/shared/usageLimits";
 import {
   compactAccountName,
   countdownText,
@@ -10,6 +10,9 @@ import {
   poolTimeline,
   type PoolTimeline,
   type PoolTimelineAccount,
+  type ProviderBucket,
+  type ProviderSubWindow,
+  type ProviderUsageLayout,
   resetTimeText,
   timelineBandLabel,
   timelineSpanText,
@@ -34,6 +37,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collaps
 /** Wraps one of an account's elements (`render`) so it opens that account's details. */
 export type PoolTimelineTrigger = ComponentType<{
   readonly account: PoolTimelineAccount;
+  readonly window?: LimitPoolWindow | undefined;
   readonly render: ReactElement;
   readonly hover: boolean;
   readonly children?: ReactNode;
@@ -54,11 +58,13 @@ const TRACK_BG = "bg-foreground/8";
 const SERIES_CLASS = "[--c:var(--c-l)] dark:[--c:var(--c-d)]";
 const FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 
-const seriesStyle = (account: PoolTimelineAccount) =>
+const seriesStyleByIndex = (series: number) =>
   ({
-    "--c-l": POOL_SERIES_COLORS.light[account.series],
-    "--c-d": POOL_SERIES_COLORS.dark[account.series],
+    "--c-l": POOL_SERIES_COLORS.light[series] ?? POOL_SERIES_COLORS.light[0],
+    "--c-d": POOL_SERIES_COLORS.dark[series] ?? POOL_SERIES_COLORS.dark[0],
   }) as CSSProperties;
+
+const seriesStyle = (account: PoolTimelineAccount) => seriesStyleByIndex(account.series);
 
 function accountName(account: PoolTimelineAccount): string {
   const { displayName, email, driver } = account.member.account;
@@ -84,51 +90,89 @@ function useWidth(element: HTMLElement | null): number {
 
 export function PoolTimelineCard({
   pool,
+  colorAccounts,
+  subWindows = [],
   now,
   label,
   description,
   trigger,
 }: {
   readonly pool: LimitPoolWindow;
+  readonly colorAccounts?: readonly LimitAccount[] | undefined;
+  readonly subWindows?: readonly ProviderSubWindow[] | undefined;
   readonly now: number;
   readonly label?: string | null | undefined;
   readonly description?: string | undefined;
   readonly trigger: PoolTimelineTrigger;
 }) {
-  const timeline = poolTimeline(pool, now);
+  const timeline = poolTimeline(pool, now, colorAccounts);
   const [box, setBox] = useState<HTMLElement | null>(null);
   const width = useWidth(box);
   const gt = useGT();
   const m = useMessages();
   const { afterNextReset, expiring } = timeline;
-  const meter = { timeline, now, trigger, m };
+  const meter = { timeline, poolWindow: pool, subWindows, now, trigger, m };
   return (
     <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border/60 bg-card p-4">
       <div className="flex flex-col gap-1">
-        {label !== null ? (
-          <span className="text-sm font-medium text-foreground">{label ?? pool.label}</span>
-        ) : null}
-        <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-          <span className="flex items-baseline gap-2">
-            <span className="text-5xl font-semibold tracking-tight text-foreground tabular-nums">
-              {timeline.usedPercent}%
-            </span>
-            <span className="text-sm text-muted-foreground">
-              <T context="used usage percentage">used</T>
-            </span>
-          </span>
-          {afterNextReset ? (
-            <span className="flex items-baseline gap-2">
-              <span className="text-3xl font-semibold tracking-tight text-foreground tabular-nums">
-                {afterNextReset.usedPercent}%
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+          <div className="flex flex-col gap-1">
+            {label !== null ? (
+              <span className="text-sm font-medium text-foreground">{label ?? pool.label}</span>
+            ) : null}
+            <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+              <span className="flex items-baseline gap-2">
+                <span className="text-5xl font-semibold tracking-tight text-foreground tabular-nums">
+                  {timeline.usedPercent}%
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  <T context="used usage percentage">used</T>
+                </span>
               </span>
-              <span className="text-sm text-muted-foreground tabular-nums">
-                {gt({
-                  context: "how much of the pool is used once its next reset has happened",
-                })`in ${{ countdown: countdownText(afterNextReset.at - now, m) }}`}
-              </span>
-            </span>
-          ) : null}
+              {afterNextReset ? (
+                <span className="flex items-baseline gap-2">
+                  <span className="text-3xl font-semibold tracking-tight text-foreground tabular-nums">
+                    {afterNextReset.usedPercent}%
+                  </span>
+                  <span className="text-sm text-muted-foreground tabular-nums">
+                    {gt({
+                      context: "how much of the pool is used once its next reset has happened",
+                    })`in ${{ countdown: countdownText(afterNextReset.at - now, m) }}`}
+                  </span>
+                </span>
+              ) : null}
+            </div>
+          </div>
+          {subWindows.map((sub) => (
+            <div
+              key={`${sub.window.kind}:${sub.window.id}`}
+              className="flex flex-col gap-1 sm:border-s sm:border-border/60 sm:ps-4"
+            >
+              <span className="text-xs font-medium text-muted-foreground">{sub.shortLabel}</span>
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                <span className="flex items-baseline gap-1.5">
+                  <span className="text-3xl font-semibold tracking-tight text-foreground tabular-nums">
+                    {sub.timeline.usedPercent}%
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    <T context="used usage percentage">used</T>
+                  </span>
+                </span>
+                {sub.timeline.afterNextReset ? (
+                  <span className="flex items-baseline gap-1.5">
+                    <span className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
+                      {sub.timeline.afterNextReset.usedPercent}%
+                    </span>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {gt({
+                        context: "how much of the pool is used once its next reset has happened",
+                      })`in ${{ countdown: countdownText(sub.timeline.afterNextReset.at - now, m) }}`}
+                    </span>
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          ))}
         </div>
         {expiring ? (
           <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
@@ -152,27 +196,36 @@ export function PoolTimelineCard({
 
 interface MeterProps {
   readonly timeline: PoolTimeline;
+  readonly poolWindow: LimitPoolWindow;
+  readonly subWindows: readonly ProviderSubWindow[];
   readonly now: number;
   readonly trigger: PoolTimelineTrigger;
   readonly m: Messages;
 }
 
-function useBarLabel(timeline: PoolTimeline) {
+function useBarLabel(timeline: PoolTimeline, prefix?: string) {
   const gt = useGT();
-  return gt`Pool ${{ used: timeline.usedPercent }}% used: ${{
+  const base = gt`Pool ${{ used: timeline.usedPercent }}% used: ${{
     accounts: timeline.accounts
       .map((account) => `${accountName(account)} ${percentText(account.usedPercent)}`)
       .join(", "),
   }}`;
+  return prefix ? `${prefix} · ${base}` : base;
 }
 
 function UsedSegments({
   timeline,
+  poolWindow,
   trigger,
   vertical,
+  slim = false,
   fits,
-}: Pick<MeterProps, "timeline" | "trigger"> & {
+}: {
+  readonly timeline: PoolTimeline;
+  readonly poolWindow: LimitPoolWindow;
+  readonly trigger: PoolTimelineTrigger;
   readonly vertical: boolean;
+  readonly slim?: boolean;
   /** Whether the account's own percentage fits inside its segment. */
   readonly fits: (account: PoolTimelineAccount) => boolean;
 }) {
@@ -185,6 +238,7 @@ function UsedSegments({
       <Trigger
         key={account.member.account.key}
         account={account}
+        window={poolWindow}
         hover
         render={
           <button
@@ -197,7 +251,16 @@ function UsedSegments({
               vertical ? "min-h-0.5" : "min-w-0.5",
               // The account taking new sessions stands out of the bar.
               account.newSessions
-                ? cn("shadow-md", vertical ? "w-[calc(100%+10px)]" : "h-[calc(100%+10px)]")
+                ? cn(
+                    "shadow-md",
+                    vertical
+                      ? slim
+                        ? "w-[calc(100%+6px)]"
+                        : "w-[calc(100%+10px)]"
+                      : slim
+                        ? "h-[calc(100%+6px)]"
+                        : "h-[calc(100%+10px)]",
+                  )
                 : vertical
                   ? "w-full"
                   : "h-full",
@@ -212,7 +275,10 @@ function UsedSegments({
       >
         {fits(account) ? (
           <span
-            className="pointer-events-none text-xs font-semibold whitespace-nowrap tabular-nums"
+            className={cn(
+              "pointer-events-none font-semibold whitespace-nowrap tabular-nums",
+              slim ? "text-2xs" : "text-xs",
+            )}
             style={{ color: POOL_SERIES_INK }}
           >
             {percentText(account.usedPercent)}
@@ -226,9 +292,15 @@ function UsedSegments({
 /** The grey rest of the bar, one piece per account with room left, edged in its color. */
 function FreeTrack({
   timeline,
+  poolWindow,
   trigger,
   vertical,
-}: Pick<MeterProps, "timeline" | "trigger"> & { readonly vertical: boolean }) {
+}: {
+  readonly timeline: PoolTimeline;
+  readonly poolWindow: LimitPoolWindow;
+  readonly trigger: PoolTimelineTrigger;
+  readonly vertical: boolean;
+}) {
   const gt = useGT();
   if (timeline.accounts.reduce((sum, account) => sum + account.used, 0) >= 99.95) return null;
   const Trigger = trigger;
@@ -245,6 +317,7 @@ function FreeTrack({
           <Trigger
             key={account.member.account.key}
             account={account}
+            window={poolWindow}
             hover
             render={
               <button
@@ -281,6 +354,9 @@ function FreeTrack({
 
 function ResetDot({
   account,
+  poolWindow,
+  seriesOverride,
+  ariaLabel,
   now,
   trigger,
   m,
@@ -288,26 +364,35 @@ function ResetDot({
   className,
 }: Pick<MeterProps, "now" | "trigger" | "m"> & {
   readonly account: PoolTimelineAccount;
+  readonly poolWindow?: LimitPoolWindow | undefined;
+  readonly seriesOverride?: number | undefined;
+  readonly ariaLabel?: string | undefined;
   readonly style: CSSProperties;
   readonly className: string;
 }) {
   const gt = useGT();
   const Trigger = trigger;
+  const styleSeries =
+    seriesOverride !== undefined ? seriesStyleByIndex(seriesOverride) : seriesStyle(account);
   return (
     <Trigger
       account={account}
+      window={poolWindow}
       hover
       render={
         <button
           type="button"
-          aria-label={gt`${{ account: accountName(account) }} resets in ${{ countdown: countdownText(account.resetAt! - now, m) }}`}
+          aria-label={
+            ariaLabel ??
+            gt`${{ account: accountName(account) }} resets in ${{ countdown: countdownText(account.resetAt! - now, m) }}`
+          }
           className={cn(
             SERIES_CLASS,
             FOCUS,
             "absolute z-2 size-4.5 cursor-pointer rounded-full border-2 border-card bg-(--c) hover:brightness-110",
             className,
           )}
-          style={{ ...seriesStyle(account), ...style }}
+          style={{ ...styleSeries, ...style }}
         />
       }
     />
@@ -345,9 +430,54 @@ function EdgeScale({
   ));
 }
 
-function HorizontalMeter({ timeline, now, width, trigger, m }: MeterProps & { width: number }) {
+function HorizontalSubBarRow({
+  sub,
+  barWidth,
+  trigger,
+}: {
+  readonly sub: ProviderSubWindow;
+  readonly barWidth: number;
+  readonly trigger: PoolTimelineTrigger;
+}) {
+  const ariaLabel = useBarLabel(sub.timeline, sub.shortLabel);
+  return (
+    <div className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-2">
+      <span className="truncate text-xs font-medium text-muted-foreground">{sub.shortLabel}</span>
+      <div role="img" aria-label={ariaLabel} className="flex h-[24px] items-center gap-0.5">
+        <UsedSegments
+          timeline={sub.timeline}
+          poolWindow={sub.window}
+          trigger={trigger}
+          vertical={false}
+          slim
+          fits={(account) =>
+            labelWidth(percentText(account.usedPercent)) <= (account.used * barWidth) / 100 - 2
+          }
+        />
+        <FreeTrack
+          timeline={sub.timeline}
+          poolWindow={sub.window}
+          trigger={trigger}
+          vertical={false}
+        />
+      </div>
+    </div>
+  );
+}
+
+function HorizontalMeter({
+  timeline,
+  poolWindow,
+  subWindows,
+  now,
+  width,
+  trigger,
+  m,
+}: MeterProps & { width: number }) {
   const gt = useGT();
   const barAriaLabel = useBarLabel(timeline);
+  const hasSubs = subWindows.length > 0;
+  const barWidth = hasSubs ? Math.max(120, width - 64) : width;
   const rows: number[] = [];
   const labels = timeline.accounts
     .filter((account) => account.resetX !== null)
@@ -424,6 +554,7 @@ function HorizontalMeter({ timeline, now, width, trigger, m }: MeterProps & { wi
             />
             <ResetDot
               account={account}
+              poolWindow={poolWindow}
               now={now}
               trigger={trigger}
               m={m}
@@ -433,30 +564,115 @@ function HorizontalMeter({ timeline, now, width, trigger, m }: MeterProps & { wi
           </Fragment>
         ))}
       </div>
+      {hasSubs ? (
+        <div className="mt-[7px] mb-1 flex flex-col gap-1.5">
+          <div className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-2">
+            <span className="truncate text-xs font-medium text-muted-foreground">
+              {poolWindow.label}
+            </span>
+            <div
+              role="img"
+              aria-label={barAriaLabel}
+              className="flex h-[38px] items-center gap-0.5"
+            >
+              <UsedSegments
+                timeline={timeline}
+                poolWindow={poolWindow}
+                trigger={trigger}
+                vertical={false}
+                fits={(account) =>
+                  labelWidth(percentText(account.usedPercent)) <=
+                  (account.used * barWidth) / 100 - 2
+                }
+              />
+              <FreeTrack
+                timeline={timeline}
+                poolWindow={poolWindow}
+                trigger={trigger}
+                vertical={false}
+              />
+            </div>
+          </div>
+          {subWindows.map((sub) => (
+            <HorizontalSubBarRow
+              key={`${sub.window.kind}:${sub.window.id}`}
+              sub={sub}
+              barWidth={barWidth}
+              trigger={trigger}
+            />
+          ))}
+        </div>
+      ) : (
+        <div
+          role="img"
+          aria-label={barAriaLabel}
+          className="mt-[7px] mb-1 flex h-[38px] items-center gap-0.5"
+        >
+          <UsedSegments
+            timeline={timeline}
+            poolWindow={poolWindow}
+            trigger={trigger}
+            vertical={false}
+            fits={(account) =>
+              labelWidth(percentText(account.usedPercent)) <= (account.used * barWidth) / 100 - 2
+            }
+          />
+          <FreeTrack
+            timeline={timeline}
+            poolWindow={poolWindow}
+            trigger={trigger}
+            vertical={false}
+          />
+        </div>
+      )}
       <div
-        role="img"
-        aria-label={barAriaLabel}
-        className="mt-[7px] mb-1 flex h-[38px] items-center gap-0.5"
+        className={cn(
+          hasSubs ? "grid grid-cols-[3.5rem_minmax(0,1fr)] gap-2" : "block",
+          "text-2xs text-muted-foreground tabular-nums",
+        )}
+        aria-hidden
       >
-        <UsedSegments
-          timeline={timeline}
-          trigger={trigger}
-          vertical={false}
-          fits={(account) =>
-            labelWidth(percentText(account.usedPercent)) <= (account.used * width) / 100 - 2
-          }
-        />
-        <FreeTrack timeline={timeline} trigger={trigger} vertical={false} />
-      </div>
-      <div className="relative h-4.5 text-2xs text-muted-foreground tabular-nums" aria-hidden>
-        <EdgeScale timeline={timeline} vertical={false} />
+        {hasSubs ? <span /> : null}
+        <div className="relative h-4.5">
+          <EdgeScale timeline={timeline} vertical={false} />
+        </div>
       </div>
     </div>
   );
 }
 
+function VerticalSubBarColumn({
+  sub,
+  height,
+  trigger,
+}: {
+  readonly sub: ProviderSubWindow;
+  readonly height: number;
+  readonly trigger: PoolTimelineTrigger;
+}) {
+  const ariaLabel = useBarLabel(sub.timeline, sub.shortLabel);
+  return (
+    <div
+      role="img"
+      aria-label={ariaLabel}
+      className="flex w-[30px] flex-col-reverse items-center gap-0.5"
+      style={{ height }}
+    >
+      <UsedSegments
+        timeline={sub.timeline}
+        poolWindow={sub.window}
+        trigger={trigger}
+        vertical
+        slim
+        fits={(account) => (account.used * height) / 100 - 2 >= 16}
+      />
+      <FreeTrack timeline={sub.timeline} poolWindow={sub.window} trigger={trigger} vertical />
+    </div>
+  );
+}
+
 /** The same meter turned a quarter, for narrow screens: now at the bottom, the bar filling up. */
-function VerticalMeter({ timeline, now, trigger, m }: MeterProps) {
+function VerticalMeter({ timeline, poolWindow, subWindows, now, trigger, m }: MeterProps) {
   const gt = useGT();
   const barAriaLabel = useBarLabel(timeline);
   const height = VERTICAL_HEIGHT_PX;
@@ -477,11 +693,25 @@ function VerticalMeter({ timeline, now, trigger, m }: MeterProps) {
     if (entry.top + LABEL_HEIGHT_PX > limit) entry.top = Math.max(0, limit - LABEL_HEIGHT_PX);
     limit = entry.top - 6;
   }
+  const barsWidth = 40 + subWindows.length * 34;
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_56px_40px_42px]">
+    <div className="grid" style={{ gridTemplateColumns: `minmax(0,1fr) 56px ${barsWidth}px 42px` }}>
       <span className="col-start-2 row-start-1 text-center text-2xs leading-4 text-muted-foreground">
         {timelineSpanText(timeline.span, m)}
       </span>
+      {subWindows.length > 0 ? (
+        <div className="col-start-3 row-start-1 ms-[3px] flex items-end gap-1 text-2xs leading-4 text-muted-foreground">
+          <span className="w-[37px] truncate text-center">{poolWindow.label}</span>
+          {subWindows.map((sub) => (
+            <span
+              key={`${sub.window.kind}:${sub.window.id}`}
+              className="w-[30px] truncate text-center"
+            >
+              {sub.shortLabel}
+            </span>
+          ))}
+        </div>
+      ) : null}
       <div className="relative col-start-1 row-start-2" style={{ height }}>
         {placed.map(({ account, y, top }) => {
           const middle = top + LABEL_HEIGHT_PX / 2;
@@ -489,6 +719,7 @@ function VerticalMeter({ timeline, now, trigger, m }: MeterProps) {
             <Fragment key={account.member.account.key}>
               <Trigger
                 account={account}
+                window={poolWindow}
                 hover
                 render={
                   <button
@@ -560,6 +791,7 @@ function VerticalMeter({ timeline, now, trigger, m }: MeterProps) {
             />
             <ResetDot
               account={account}
+              poolWindow={poolWindow}
               now={now}
               trigger={trigger}
               m={m}
@@ -569,19 +801,30 @@ function VerticalMeter({ timeline, now, trigger, m }: MeterProps) {
           </Fragment>
         ))}
       </div>
-      <div
-        role="img"
-        aria-label={barAriaLabel}
-        className="col-start-3 row-start-2 ms-[3px] flex flex-col-reverse items-center gap-0.5"
-        style={{ height }}
-      >
-        <UsedSegments
-          timeline={timeline}
-          trigger={trigger}
-          vertical
-          fits={(account) => (account.used * height) / 100 - 2 >= 16}
-        />
-        <FreeTrack timeline={timeline} trigger={trigger} vertical />
+      <div className="col-start-3 row-start-2 ms-[3px] flex gap-1" style={{ height }}>
+        <div
+          role="img"
+          aria-label={barAriaLabel}
+          className="flex w-[37px] flex-col-reverse items-center gap-0.5"
+          style={{ height }}
+        >
+          <UsedSegments
+            timeline={timeline}
+            poolWindow={poolWindow}
+            trigger={trigger}
+            vertical
+            fits={(account) => (account.used * height) / 100 - 2 >= 16}
+          />
+          <FreeTrack timeline={timeline} poolWindow={poolWindow} trigger={trigger} vertical />
+        </div>
+        {subWindows.map((sub) => (
+          <VerticalSubBarColumn
+            key={`${sub.window.kind}:${sub.window.id}`}
+            sub={sub}
+            height={height}
+            trigger={trigger}
+          />
+        ))}
       </div>
       <div
         className="relative col-start-4 row-start-2 text-2xs text-muted-foreground tabular-nums"
@@ -611,10 +854,17 @@ function NewSessionsChip() {
   );
 }
 
-/** Every account in a line: name, plan, use, when it resets. Collapsed, as on the status page. */
-function AccountList({ timeline, now, trigger, m }: MeterProps) {
+/** Every account in a line: name, plan, use (and scoped sub-uses), when it resets. Collapsed by default. */
+function AccountList({ timeline, poolWindow, subWindows, now, trigger, m }: MeterProps) {
   const gt = useGT();
   const Trigger = trigger;
+  const subMaps = subWindows.map((sub) => ({
+    sub,
+    byKey: new Map(
+      sub.timeline.accounts.map((entry) => [entry.member.account.key, entry] as const),
+    ),
+  }));
+  const hasSubs = subMaps.length > 0;
   return (
     <Collapsible>
       <CollapsibleTrigger className="group flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
@@ -625,13 +875,42 @@ function AccountList({ timeline, now, trigger, m }: MeterProps) {
         <T>Per account</T>
       </CollapsibleTrigger>
       <CollapsiblePanel>
-        <div className="grid grid-cols-1 gap-y-1 pt-3 text-xs sm:grid-cols-[repeat(4,max-content)_minmax(0,1fr)] sm:gap-x-5">
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-y-1 pt-3 text-xs sm:gap-x-5",
+            hasSubs
+              ? "sm:grid-cols-[repeat(4,max-content)_repeat(var(--sub-cols),max-content)_minmax(0,1fr)]"
+              : "sm:grid-cols-[repeat(4,max-content)_minmax(0,1fr)]",
+          )}
+          style={hasSubs ? ({ "--sub-cols": subMaps.length } as CSSProperties) : undefined}
+        >
+          {hasSubs ? (
+            <div className="hidden pb-1 text-2xs font-medium text-muted-foreground uppercase sm:col-span-full sm:grid sm:grid-cols-subgrid">
+              <span>
+                <T>Account</T>
+              </span>
+              <span>
+                <T context="subscription plan">Plan</T>
+              </span>
+              <span className="text-end">{poolWindow.label}</span>
+              {subMaps.map(({ sub }) => (
+                <span key={`${sub.window.kind}:${sub.window.id}`} className="text-end">
+                  {sub.shortLabel}
+                </span>
+              ))}
+              <span>
+                <T context="when the usage window resets">Resets</T>
+              </span>
+              <span />
+            </div>
+          ) : null}
           {timeline.accounts.map((account) => {
             const credits = account.member.account.limits.resetCredits?.availableCount ?? 0;
             return (
               <Trigger
                 key={account.member.account.key}
                 account={account}
+                window={poolWindow}
                 hover={false}
                 render={
                   <button
@@ -655,8 +934,27 @@ function AccountList({ timeline, now, trigger, m }: MeterProps) {
                 </span>
                 <span className="text-muted-foreground">{account.member.account.plan ?? ""}</span>
                 <span className="text-muted-foreground tabular-nums sm:text-end">
-                  {gt`${{ used: Math.round(account.usedPercent) }}% used`}
+                  {hasSubs ? (
+                    <>
+                      <span className="sm:hidden">{poolWindow.label} </span>
+                      {percentText(account.usedPercent)}
+                    </>
+                  ) : (
+                    gt`${{ used: Math.round(account.usedPercent) }}% used`
+                  )}
                 </span>
+                {subMaps.map(({ sub, byKey }) => {
+                  const subAccount = byKey.get(account.member.account.key);
+                  return (
+                    <span
+                      key={`${sub.window.kind}:${sub.window.id}`}
+                      className="text-muted-foreground tabular-nums sm:text-end"
+                    >
+                      <span className="sm:hidden">{sub.shortLabel} </span>
+                      {subAccount ? percentText(subAccount.usedPercent) : "-"}
+                    </span>
+                  );
+                })}
                 <span className="text-muted-foreground tabular-nums">
                   {account.resetAt === null
                     ? gt`reset unknown`
@@ -688,5 +986,334 @@ function AccountList({ timeline, now, trigger, m }: MeterProps) {
         </div>
       </CollapsiblePanel>
     </Collapsible>
+  );
+}
+
+/**
+ * Storefront Code (fork): one card for a provider with multiple model-group buckets (e.g.
+ * Antigravity Gemini + Claude & GPT): one shared weekly timeline ruler above compact rows that
+ * pair each bucket's weekly bar with an inline 5-hour gauge.
+ */
+export function BucketedUsageCard({
+  layout,
+  now,
+  trigger,
+}: {
+  readonly layout: Extract<ProviderUsageLayout, { readonly kind: "buckets" }>;
+  readonly now: number;
+  readonly trigger: PoolTimelineTrigger;
+}) {
+  const [box, setBox] = useState<HTMLElement | null>(null);
+  const width = useWidth(box);
+  const m = useMessages();
+  return (
+    <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border/60 bg-card p-4">
+      <div ref={setBox} className="min-w-0">
+        {width > 0 ? (
+          <BucketTimelineRuler layout={layout} now={now} width={width} trigger={trigger} m={m} />
+        ) : null}
+      </div>
+      <div className="flex flex-col gap-2.5">
+        {layout.buckets.map((bucket) => (
+          <BucketRow
+            key={bucket.id}
+            bucket={bucket}
+            multiAccount={layout.multiAccount}
+            barWidth={Math.max(120, width - 24)}
+            now={now}
+            trigger={trigger}
+            m={m}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BucketTimelineRuler({
+  layout,
+  now,
+  width,
+  trigger,
+  m,
+}: {
+  readonly layout: Extract<ProviderUsageLayout, { readonly kind: "buckets" }>;
+  readonly now: number;
+  readonly width: number;
+  readonly trigger: PoolTimelineTrigger;
+  readonly m: Messages;
+}) {
+  const gt = useGT();
+  const rows: number[] = [];
+  const labels = layout.pins
+    .map((pin) => ({ pin, x: pin.resetX * width }))
+    .sort((left, right) => left.x - right.x)
+    .map(({ pin, x }) => {
+      const countdown = countdownText(pin.resetAt - now, m);
+      const w = labelWidth(`${countdown} ${pin.label}`);
+      const flip = x - 1 + w > width;
+      const from = flip ? x + 1 - w : x - 1;
+      let row = rows.findIndex((end) => end + 10 <= from);
+      if (row < 0) row = rows.push(0) - 1;
+      rows[row] = from + w;
+      return { pin, countdown, flip, row, from: Math.max(0, from) };
+    });
+  return (
+    <div className="flex flex-col">
+      {labels.length > 0 ? (
+        <div className="relative" style={{ height: rows.length * 18 + 4 }} aria-hidden>
+          {labels.map(({ pin, countdown, flip, row, from }) => (
+            <Fragment key={pin.key}>
+              <span
+                className={cn(
+                  "absolute flex items-center gap-1.5 text-xs leading-4.5 whitespace-nowrap text-foreground tabular-nums",
+                  flip ? "pe-2" : "ps-2",
+                )}
+                style={{ left: `${(100 * from) / width}%`, bottom: 4 + row * 18 }}
+              >
+                <span>{countdown}</span>
+                <span className="text-2xs text-muted-foreground">{pin.label}</span>
+              </span>
+              <span
+                className={cn(SERIES_CLASS, "absolute bottom-0 -ms-px w-0.5 rounded-full bg-(--c)")}
+                style={{
+                  ...seriesStyleByIndex(pin.series),
+                  left: `${pin.resetX * 100}%`,
+                  height: 4 + row * 18 + 15,
+                }}
+              />
+            </Fragment>
+          ))}
+        </div>
+      ) : null}
+      <div className={cn("relative h-9 rounded", RULER_BG)}>
+        {layout.bands.map((band) => (
+          <Fragment key={band.from}>
+            {band.first ? null : (
+              <span
+                className="absolute top-0 h-full w-px bg-border"
+                style={{ left: `${band.from * 100}%` }}
+              />
+            )}
+            {(band.to - band.from) * width < 38 ? null : (
+              <span
+                className="absolute top-0.5 truncate text-center text-2xs leading-3.5 text-muted-foreground"
+                style={{ left: `${band.from * 100}%`, width: `${(band.to - band.from) * 100}%` }}
+              >
+                {band.first
+                  ? layout.unit === "hour"
+                    ? gt({ context: "start of the usage timeline" })`now`
+                    : gt({ context: "first day of the usage timeline" })`today`
+                  : timelineBandLabel(band, layout.unit)}
+              </span>
+            )}
+          </Fragment>
+        ))}
+        {labels.map(({ pin, countdown }) => (
+          <Fragment key={pin.key}>
+            <span
+              aria-hidden
+              className={cn(
+                SERIES_CLASS,
+                "absolute top-0 -ms-px h-[25px] w-0.5 rounded-full bg-(--c)",
+              )}
+              style={{ ...seriesStyleByIndex(pin.series), left: `${pin.resetX * 100}%` }}
+            />
+            <ResetDot
+              account={pin.account}
+              poolWindow={pin.window}
+              seriesOverride={pin.series}
+              ariaLabel={gt`${{ account: pin.label }} resets in ${{ countdown }}`}
+              now={now}
+              trigger={trigger}
+              m={m}
+              className="top-4 -ms-2.25"
+              style={{ left: `${pin.resetX * 100}%` }}
+            />
+          </Fragment>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BucketRow({
+  bucket,
+  multiAccount,
+  barWidth,
+  now,
+  trigger,
+  m,
+}: {
+  readonly bucket: ProviderBucket;
+  readonly multiAccount: boolean;
+  readonly barWidth: number;
+  readonly now: number;
+  readonly trigger: PoolTimelineTrigger;
+  readonly m: Messages;
+}) {
+  const gt = useGT();
+  const Trigger = trigger;
+  const weekly = bucket.weekly;
+  const session = bucket.session;
+  const weeklyAccount = weekly?.timeline.accounts[0];
+  const sessionAccount = session?.timeline.accounts[0];
+  const expiring = weekly?.timeline.expiring ?? null;
+  const weeklyUsed = weekly?.timeline.usedPercent ?? 0;
+  const weeklyResetAt = weeklyAccount?.resetAt ?? null;
+  const sessionUsed = session?.timeline.usedPercent ?? 0;
+  const sessionResetAt = sessionAccount?.resetAt ?? null;
+  const colorStyle = seriesStyleByIndex(bucket.series);
+
+  return (
+    <div className={cn("flex flex-col gap-2 rounded-md border border-border/60 p-3", RULER_BG)}>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_auto_11.5rem]">
+        <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
+          <span
+            aria-hidden
+            className={cn(SERIES_CLASS, "size-2.5 shrink-0 rounded-xs bg-(--c)")}
+            style={colorStyle}
+          />
+          <span className="truncate">{bucket.label}</span>
+        </span>
+        {weekly ? (
+          <span className="flex items-baseline justify-end gap-1.5 tabular-nums">
+            <span className="text-lg leading-none font-semibold text-foreground">
+              {weeklyUsed}%
+            </span>
+            <span className="hidden text-2xs whitespace-nowrap text-muted-foreground sm:inline">
+              {weeklyResetAt === null
+                ? gt`weekly · reset unknown`
+                : gt({ context: "when a weekly bucket resets" })`weekly · resets ${{
+                    when: resetTimeText(weeklyResetAt, now, undefined, m),
+                  }}`}
+            </span>
+          </span>
+        ) : (
+          <span />
+        )}
+        <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 sm:col-span-1 sm:justify-end">
+          {weekly ? (
+            <span className="text-2xs whitespace-nowrap text-muted-foreground tabular-nums sm:hidden">
+              {weeklyResetAt === null
+                ? gt`weekly · reset unknown`
+                : gt({ context: "when a weekly bucket resets" })`weekly · resets ${{
+                    when: resetTimeText(weeklyResetAt, now, undefined, m),
+                  }}`}
+            </span>
+          ) : null}
+          {session && sessionAccount ? (
+            <Trigger
+              account={sessionAccount}
+              window={session.window}
+              hover
+              render={
+                <button
+                  type="button"
+                  aria-label={gt`${{ bucket: bucket.label }} 5-hour: ${{ used: sessionUsed }}% used`}
+                  className={cn(
+                    FOCUS,
+                    "flex cursor-pointer items-center justify-between gap-2 rounded-full border border-border/60 bg-card px-2.5 py-0.5 text-2xs text-muted-foreground tabular-nums hover:border-border sm:w-full",
+                  )}
+                />
+              }
+            >
+              <span className="flex items-center gap-1.5">
+                <span>5h</span>
+                <span className={cn("h-1.5 w-8 overflow-hidden rounded-full", TRACK_BG)}>
+                  <span
+                    className={cn(SERIES_CLASS, "block h-full rounded-full bg-(--c)")}
+                    style={{
+                      ...colorStyle,
+                      width: sessionUsed > 0 ? `${Math.max(6, sessionUsed)}%` : "0%",
+                    }}
+                  />
+                </span>
+              </span>
+              <span className="whitespace-nowrap">
+                <strong className="font-semibold text-foreground">{sessionUsed}%</strong>
+                {sessionResetAt !== null ? ` · ${countdownText(sessionResetAt - now, m)}` : ""}
+              </span>
+            </Trigger>
+          ) : null}
+        </div>
+      </div>
+
+      {weekly ? (
+        multiAccount ? (
+          <div
+            role="img"
+            aria-label={gt`${{ bucket: bucket.label }}: ${{ used: weeklyUsed }}% used`}
+            className="flex h-6 items-center gap-0.5"
+          >
+            <UsedSegments
+              timeline={weekly.timeline}
+              poolWindow={weekly.window}
+              trigger={trigger}
+              vertical={false}
+              slim
+              fits={(account) =>
+                labelWidth(percentText(account.usedPercent)) <= (account.used * barWidth) / 100 - 2
+              }
+            />
+            <FreeTrack
+              timeline={weekly.timeline}
+              poolWindow={weekly.window}
+              trigger={trigger}
+              vertical={false}
+            />
+          </div>
+        ) : weeklyAccount ? (
+          <Trigger
+            account={weeklyAccount}
+            window={weekly.window}
+            hover
+            render={
+              <button
+                type="button"
+                aria-label={gt`${{ bucket: bucket.label }}: ${{ used: weeklyUsed }}% used`}
+                className={cn(
+                  FOCUS,
+                  "relative flex h-5.5 w-full cursor-pointer items-center overflow-hidden rounded hover:brightness-110",
+                  TRACK_BG,
+                )}
+              />
+            }
+          >
+            {weeklyUsed > 0 ? (
+              <span
+                className={cn(
+                  SERIES_CLASS,
+                  "flex h-full items-center justify-center rounded bg-(--c) text-2xs font-semibold tabular-nums",
+                )}
+                style={{
+                  ...colorStyle,
+                  width: `${Math.min(100, weeklyUsed)}%`,
+                  minWidth: 2,
+                  color: POOL_SERIES_INK,
+                  ...(weeklyUsed >= 100 ? { backgroundImage: HATCH } : {}),
+                }}
+              >
+                {labelWidth(percentText(weeklyUsed)) <= (weeklyUsed * barWidth) / 100
+                  ? percentText(weeklyUsed)
+                  : null}
+              </span>
+            ) : null}
+            <span
+              aria-hidden
+              className={cn(SERIES_CLASS, "absolute inset-x-0 bottom-0 h-0.5 bg-(--c) opacity-50")}
+              style={colorStyle}
+            />
+          </Trigger>
+        ) : null
+      ) : null}
+
+      {expiring ? (
+        <span className="flex items-center gap-1.5 text-xs font-medium text-foreground tabular-nums">
+          <AlertTriangleIcon className="size-3.5 shrink-0 text-warning" aria-hidden />
+          {gt`Resets in ${{ countdown: countdownText(expiring.account.resetAt! - now, m) }} with ${{ left: expiring.leftPercent }}% still unused`}
+        </span>
+      ) : null}
+    </div>
   );
 }

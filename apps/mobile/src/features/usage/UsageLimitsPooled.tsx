@@ -9,6 +9,7 @@ import {
   displayLimitWindows,
   paceRemainingPercent,
   remainingPercent,
+  type LimitAccount,
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
 import {
@@ -16,7 +17,11 @@ import {
   collectLimitNotices,
   cursorUsageWindowDetails,
 } from "@t3tools/shared/usageLimitsCopy";
-import { limitPercentText } from "@t3tools/shared/usageLimitsDisplay";
+import {
+  limitPercentText,
+  providerUsageLayout,
+  type ProviderSubWindow,
+} from "@t3tools/shared/usageLimitsDisplay";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { Fragment, use, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -33,19 +38,23 @@ import { environmentPresentations } from "../../state/presentation";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useAtomValueWhileVisible } from "../home/home-route-visibility";
 import { ResetCredits, resetLabels } from "./UsageLimitsSection";
-import { PoolTimelineCard } from "../../storefront/usage/PoolTimelineCard";
+import { BucketedUsageCard, PoolTimelineCard } from "../../storefront/usage/PoolTimelineCard";
 import { useUsageLimitDisplay } from "./useUsageLimitDisplay";
 
 // Storefront Code (fork): the pool drawn as Expiring First draws it (PoolTimelineCard); every part
 // of an account opens its account screen, as before.
 function PoolWindowCard({
   pool,
+  colorAccounts,
+  subWindows,
   now,
   environmentIds,
   label,
   description,
 }: {
   readonly pool: LimitPoolWindow;
+  readonly colorAccounts?: readonly LimitAccount[] | undefined;
+  readonly subWindows?: readonly ProviderSubWindow[] | undefined;
   readonly now: number;
   readonly environmentIds: readonly string[] | null;
   readonly label?: string | null;
@@ -55,14 +64,42 @@ function PoolWindowCard({
   return (
     <PoolTimelineCard
       pool={pool}
+      colorAccounts={colorAccounts}
+      subWindows={subWindows}
       now={now}
       label={label}
       description={description}
-      onOpenAccount={(account) =>
+      onOpenAccount={(account, window = pool) =>
         navigation.navigate("SettingsUsageAccount", {
           accountKey: account.key,
-          windowId: pool.id,
-          windowKind: pool.kind,
+          windowId: window.id,
+          windowKind: window.kind,
+          environmentIds,
+        })
+      }
+    />
+  );
+}
+
+function BucketedPoolCard({
+  layout,
+  now,
+  environmentIds,
+}: {
+  readonly layout: Extract<ReturnType<typeof providerUsageLayout>, { readonly kind: "buckets" }>;
+  readonly now: number;
+  readonly environmentIds: readonly string[] | null;
+}) {
+  const navigation = useNavigation();
+  return (
+    <BucketedUsageCard
+      layout={layout}
+      now={now}
+      onOpenAccount={(account, window) =>
+        navigation.navigate("SettingsUsageAccount", {
+          accountKey: account.key,
+          windowId: window.id,
+          windowKind: window.kind,
           environmentIds,
         })
       }
@@ -132,6 +169,23 @@ export function UsageLimitsSection({
       ))}
       {pools.map((pool) => {
         const windows = displayLimitWindows(pool);
+        const layout = providerUsageLayout(pool, windows, now);
+        const environmentIds = selectedEnvironmentIds === null ? null : [...selectedEnvironmentIds];
+        const renderWindow = (window: LimitPoolWindow) => {
+          const details =
+            pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool, m) : undefined;
+          return (
+            <PoolWindowCard
+              key={`${window.kind}:${window.id}`}
+              pool={window}
+              colorAccounts={pool.accounts}
+              now={now}
+              environmentIds={environmentIds}
+              label={details?.label}
+              description={details?.description}
+            />
+          );
+        };
         return (
           <Fragment key={pool.driver}>
             <View className="gap-3">
@@ -141,24 +195,26 @@ export function UsageLimitsSection({
                   {providerClients.get(pool.driver)?.label ?? pool.driver}
                 </Text>
               </View>
-              {windows.map((window) => {
-                const details =
-                  pool.driver === "cursor"
-                    ? cursorUsageWindowDetails(window.id, pool, m)
-                    : undefined;
-                return (
+              {layout.kind === "paired" ? (
+                <>
                   <PoolWindowCard
-                    key={`${window.kind}:${window.id}`}
-                    pool={window}
+                    key={`${layout.primary.kind}:${layout.primary.id}`}
+                    pool={layout.primary}
+                    colorAccounts={pool.accounts}
+                    subWindows={layout.subWindows}
                     now={now}
-                    environmentIds={
-                      selectedEnvironmentIds === null ? null : [...selectedEnvironmentIds]
-                    }
-                    label={details?.label}
-                    description={details?.description}
+                    environmentIds={environmentIds}
                   />
-                );
-              })}
+                  {layout.extras.map(renderWindow)}
+                </>
+              ) : layout.kind === "buckets" ? (
+                <>
+                  <BucketedPoolCard layout={layout} now={now} environmentIds={environmentIds} />
+                  {layout.extras.map(renderWindow)}
+                </>
+              ) : (
+                layout.windows.map(renderWindow)
+              )}
             </View>
           </Fragment>
         );

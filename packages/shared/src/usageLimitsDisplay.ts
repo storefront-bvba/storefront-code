@@ -16,6 +16,8 @@ import {
   displayLimitWindows,
   hubRoutes,
   instanceHubs,
+  type LimitAccount,
+  type LimitPool,
   type LimitPoolMember,
   type LimitPoolWindow,
   remainingPercent,
@@ -236,21 +238,32 @@ function timelineBands(now: number, span: number) {
   return { unit: step.unit, bands };
 }
 
-const accountName = (member: LimitPoolMember) =>
-  (member.account.email ?? member.account.displayName ?? member.account.key).toLowerCase();
+const accountSortKey = (account: LimitAccount) =>
+  (account.email ?? account.displayName ?? account.key).toLowerCase();
+
+const accountName = (member: LimitPoolMember) => accountSortKey(member.account);
 
 /**
  * Lays a pool window out as the Expiring First meter: a timeline from now to the end of the
  * window, with each account's next reset on it, above one bar where each account fills its share
  * of the pool with what it has used, soonest reset first. Always reads as used.
  */
-export function poolTimeline(window: LimitPoolWindow, now: number): PoolTimeline {
+export function poolTimeline(
+  window: LimitPoolWindow,
+  now: number,
+  colorAccounts?: readonly LimitAccount[],
+): PoolTimeline {
   const span = timelineSpan(window);
   const share = (member: LimitPoolMember) => window.shares.get(member.account.key) ?? 0;
-  const series = new Map(
-    [...window.members]
-      .sort((left, right) => accountName(left).localeCompare(accountName(right)))
-      .map((member, index) => [member, index % POOL_SERIES_COLORS.light.length]),
+  const paletteAccounts = colorAccounts ?? window.members.map((member) => member.account);
+  const seriesByKey = new Map(
+    [...paletteAccounts]
+      .sort(
+        (left, right) =>
+          accountSortKey(left).localeCompare(accountSortKey(right)) ||
+          left.key.localeCompare(right.key),
+      )
+      .map((account, index) => [account.key, index % POOL_SERIES_COLORS.light.length]),
   );
   const resetOf = (member: LimitPoolMember) => {
     const at = resetsAtMillis(member.window);
@@ -268,7 +281,7 @@ export function poolTimeline(window: LimitPoolWindow, now: number): PoolTimeline
       const resetAt = resetOf(member);
       return {
         member,
-        series: series.get(member) ?? 0,
+        series: seriesByKey.get(member.account.key) ?? 0,
         share: share(member),
         usedPercent,
         full: usedPercent >= 100,
@@ -284,7 +297,7 @@ export function poolTimeline(window: LimitPoolWindow, now: number): PoolTimeline
   if (accounts.length > 0) edges[edges.length - 1] = 100;
   const next = nextPoolReset(window, now);
   const first = accounts.find((account) => account.resetAt !== null);
-  const leftPercent = first ? 100 - first.usedPercent : 0;
+  const leftPercent = first ? Math.round(100 - first.usedPercent) : 0;
   return {
     accounts,
     usedPercent: window.usedPercent,
@@ -301,6 +314,212 @@ export function poolTimeline(window: LimitPoolWindow, now: number): PoolTimeline
         ? { account: first, leftPercent }
         : null,
   };
+}
+
+export interface ProviderSubWindow {
+  readonly window: LimitPoolWindow;
+  readonly shortLabel: string;
+  readonly timeline: PoolTimeline;
+}
+
+export interface ProviderBucketWindow {
+  readonly window: LimitPoolWindow;
+  readonly timeline: PoolTimeline;
+}
+
+export interface ProviderBucket {
+  readonly id: string;
+  readonly label: string;
+  readonly shortLabel: string;
+  /** Index into `POOL_SERIES_COLORS` for single-account bucket bars and timeline pins. */
+  readonly series: number;
+  readonly weekly: ProviderBucketWindow | null;
+  readonly session: ProviderBucketWindow | null;
+}
+
+export interface ProviderBucketPin {
+  readonly key: string;
+  readonly label: string;
+  readonly series: number;
+  readonly resetAt: number;
+  readonly resetX: number;
+  readonly window: LimitPoolWindow;
+  readonly account: PoolTimelineAccount;
+}
+
+export type ProviderUsageLayout =
+  | {
+      /** Storefront Code (fork): one weekly timeline with scoped sub-bars (e.g. Claude Weekly + Fable). */
+      readonly kind: "paired";
+      readonly primary: LimitPoolWindow;
+      readonly timeline: PoolTimeline;
+      readonly subWindows: readonly ProviderSubWindow[];
+      readonly extras: readonly LimitPoolWindow[];
+    }
+  | {
+      /** Storefront Code (fork): one shared weekly timeline with per-model-group rows and inline 5h gauges (e.g. Antigravity). */
+      readonly kind: "buckets";
+      readonly span: number;
+      readonly unit: PoolTimeline["unit"];
+      readonly bands: readonly PoolTimelineBand[];
+      readonly pins: readonly ProviderBucketPin[];
+      readonly buckets: readonly ProviderBucket[];
+      readonly multiAccount: boolean;
+      readonly extras: readonly LimitPoolWindow[];
+    }
+  | {
+      readonly kind: "windows";
+      readonly windows: readonly LimitPoolWindow[];
+    };
+
+const BUCKET_SERIES_ORDER = [0, 2, 1, 3, 4] as const;
+
+function antigravityBucketMeta(window: LimitPoolWindow): {
+  readonly id: string;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly rank: number;
+} {
+  const prefix = window.id.match(/^(gemini|3p)-/)?.[1];
+  const labelPrefix = window.label.split(/\s*·\s*/)[0]?.trim() || window.label;
+  if (prefix === "gemini") {
+    return { id: "gemini", label: labelPrefix, shortLabel: "Gemini", rank: 0 };
+  }
+  if (prefix === "3p") {
+    return { id: "3p", label: labelPrefix, shortLabel: "Claude & GPT", rank: 1 };
+  }
+  return {
+    id: labelPrefix.toLowerCase(),
+    label: labelPrefix,
+    shortLabel: labelPrefix,
+    rank: 2,
+  };
+}
+
+/**
+ * Storefront Code (fork): collapses a provider's windows into one card where they share a
+ * cadence or model-group hierarchy (Claude Weekly + Fable; Antigravity Gemini + Claude & GPT).
+ */
+export function providerUsageLayout(
+  pool: LimitPool,
+  windows: readonly LimitPoolWindow[],
+  now: number,
+): ProviderUsageLayout {
+  const primaryWeekly = windows.find(
+    (window) => window.kind === "weekly" && window.id === "seven_day",
+  );
+  const scopedWeekly = primaryWeekly
+    ? windows.filter((window) => window.kind === "weekly" && window.id.startsWith("seven_day_"))
+    : [];
+  if (primaryWeekly && scopedWeekly.length > 0) {
+    const grouped = new Set([primaryWeekly, ...scopedWeekly]);
+    return {
+      kind: "paired",
+      primary: primaryWeekly,
+      timeline: poolTimeline(primaryWeekly, now, pool.accounts),
+      subWindows: scopedWeekly.map((window) => ({
+        window,
+        shortLabel: window.label.replace(/^Weekly\s*·\s*/i, "").trim() || window.label,
+        timeline: poolTimeline(window, now, pool.accounts),
+      })),
+      extras: windows.filter((window) => !grouped.has(window)),
+    };
+  }
+
+  if (pool.driver === "antigravity" && windows.length > 1) {
+    const byId = new Map<
+      string,
+      {
+        readonly id: string;
+        readonly label: string;
+        readonly shortLabel: string;
+        readonly rank: number;
+        readonly order: number;
+        weekly: ProviderBucketWindow | null;
+        session: ProviderBucketWindow | null;
+      }
+    >();
+    const extras: LimitPoolWindow[] = [];
+    for (const window of windows) {
+      if (window.kind !== "weekly" && window.kind !== "session") {
+        extras.push(window);
+        continue;
+      }
+      const meta = antigravityBucketMeta(window);
+      const existing = byId.get(meta.id) ?? {
+        ...meta,
+        order: byId.size,
+        weekly: null,
+        session: null,
+      };
+      const entry = { window, timeline: poolTimeline(window, now, pool.accounts) };
+      if (window.kind === "weekly" && !existing.weekly) existing.weekly = entry;
+      else if (window.kind === "session" && !existing.session) existing.session = entry;
+      else extras.push(window);
+      byId.set(meta.id, existing);
+    }
+    const sorted = [...byId.values()].sort(
+      (left, right) => left.rank - right.rank || left.order - right.order,
+    );
+    if (sorted.some((bucket) => bucket.weekly !== null)) {
+      const buckets: ProviderBucket[] = sorted.map((bucket, index) => ({
+        id: bucket.id,
+        label: bucket.label,
+        shortLabel: bucket.shortLabel,
+        series: BUCKET_SERIES_ORDER[index % BUCKET_SERIES_ORDER.length]!,
+        weekly: bucket.weekly,
+        session: bucket.session,
+      }));
+      const span = Math.max(
+        WEEK_MS,
+        ...buckets.flatMap((bucket) => (bucket.weekly ? [bucket.weekly.timeline.span] : [])),
+      );
+      const multiAccount = pool.accounts.length > 1;
+      const pins: ProviderBucketPin[] = [];
+      for (const bucket of buckets) {
+        if (!bucket.weekly) continue;
+        if (multiAccount) {
+          for (const account of bucket.weekly.timeline.accounts) {
+            if (account.resetAt === null) continue;
+            pins.push({
+              key: `${bucket.id}:${account.member.account.key}`,
+              label: bucket.shortLabel,
+              series: account.series,
+              resetAt: account.resetAt,
+              resetX: Math.min(1, (account.resetAt - now) / span),
+              window: bucket.weekly.window,
+              account,
+            });
+          }
+        } else {
+          const first = bucket.weekly.timeline.accounts.find((account) => account.resetAt !== null);
+          if (first && first.resetAt !== null) {
+            pins.push({
+              key: bucket.id,
+              label: bucket.shortLabel,
+              series: bucket.series,
+              resetAt: first.resetAt,
+              resetX: Math.min(1, (first.resetAt - now) / span),
+              window: bucket.weekly.window,
+              account: first,
+            });
+          }
+        }
+      }
+      pins.sort((left, right) => left.resetAt - right.resetAt || left.key.localeCompare(right.key));
+      return {
+        kind: "buckets",
+        span,
+        ...timelineBands(now, span),
+        pins,
+        buckets,
+        multiAccount,
+        extras,
+      };
+    }
+  }
+
+  return { kind: "windows", windows };
 }
 
 /** A band on the timeline: "Mon 30" for a day, "14:00" for an hour, "30 Nov" for a week. */
