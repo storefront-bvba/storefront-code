@@ -194,7 +194,16 @@ describe("providerUsageLayout", () => {
     expect(layout.primary.id).toBe("seven_day");
     expect(layout.subWindows).toHaveLength(1);
     expect(layout.subWindows[0]!.shortLabel).toBe("Fable");
-    expect(layout.subWindows[0]!.timeline.usedPercent).toBe(24);
+    // a@ is 100% weekly -> 100% fable; b@ is 76% weekly -> 52% fable (24% weekly = 48% fable left).
+    expect(layout.subWindows[0]!.timeline.usedPercent).toBe(51);
+    expect(layout.subWindows[0]!.timeline.accounts.map((entry) => entry.usedPercent)).toEqual([
+      100, 52, 0,
+    ]);
+    expect(layout.subWindows[0]!.timeline.accounts.map((entry) => entry.full)).toEqual([
+      true,
+      false,
+      false,
+    ]);
     expect(layout.extras).toEqual([]);
   });
 
@@ -297,6 +306,20 @@ describe("threadLimitWindows", () => {
       ["Weekly", 90],
     ]);
     expect(threadLimitWindows({ kind: "instance", limits }, "claude-fable", now)).toHaveLength(3);
+
+    // Exhausted Weekly caps an instance's Fable remaining to 0%.
+    const cappedLimits = {
+      checkedAt: "2026-09-03T11:00:00.000Z",
+      windows: [session, { ...weekly, usedPercent: 100 }, { ...fable, usedPercent: 36 }],
+    };
+    expect(
+      threadLimitWindows({ kind: "instance", limits: cappedLimits }, "claude-fable", now).find(
+        (entry) => entry.key === "weekly:seven_day_fable",
+      ),
+    ).toMatchObject({
+      remainingPercent: 0,
+      nextReset: { at: Date.parse(weekly.resetsAt), remainingPercent: 100 },
+    });
   });
 
   it("reads pooled windows as the pool's remaining share", () => {

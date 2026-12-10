@@ -1,5 +1,6 @@
 import {
   EnvironmentId,
+  ProviderDriverKind,
   type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderUsageLimits,
@@ -14,6 +15,7 @@ import {
   collectLimitPools,
   collectProviderUsageLimits,
   displayLimitWindows,
+  effectiveScopedWeeklyWindow,
   hubRoutes,
   instanceHubs,
   type LimitAccount,
@@ -696,15 +698,33 @@ export function threadLimitWindows(
       }));
   }
   if (limitsNotice(limits.limits) !== null) return [];
-  return limits.limits.windows
+  const allWindows = limits.limits.windows;
+  return allWindows
     .filter((window) => countsModel(window, model))
-    .map((window) => {
+    .map((reported) => {
+      const capped = effectiveScopedWeeklyWindow(
+        ProviderDriverKind.make("claudeAgent"),
+        reported,
+        allWindows,
+        now,
+        limits.limits.checkedAt,
+      );
+      const window = capped?.window ?? reported;
       const at = resetsAtMillis(window);
+      const remaining = remainingPercent(window);
       return {
         key: `${window.kind}:${window.id}`,
         label: window.label,
-        remainingPercent: remainingPercent(window),
-        nextReset: at !== null && at > now ? { at, remainingPercent: 100 } : null,
+        remainingPercent: remaining,
+        nextReset:
+          at !== null && at > now
+            ? {
+                at,
+                remainingPercent: capped
+                  ? clampPercent(remaining + Math.round(capped.refillPercent))
+                  : 100,
+              }
+            : null,
       };
     });
 }

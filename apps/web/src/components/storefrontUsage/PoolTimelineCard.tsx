@@ -565,7 +565,7 @@ function HorizontalMeter({
         ))}
       </div>
       {hasSubs ? (
-        <div className="mt-[7px] mb-1 flex flex-col gap-1.5">
+        <div className="mt-[7px] mb-1.5 flex flex-col gap-3">
           <div className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-2">
             <span className="truncate text-xs font-medium text-muted-foreground">
               {poolWindow.label}
@@ -693,14 +693,14 @@ function VerticalMeter({ timeline, poolWindow, subWindows, now, trigger, m }: Me
     if (entry.top + LABEL_HEIGHT_PX > limit) entry.top = Math.max(0, limit - LABEL_HEIGHT_PX);
     limit = entry.top - 6;
   }
-  const barsWidth = 40 + subWindows.length * 34;
+  const barsWidth = 40 + subWindows.length * 42;
   return (
     <div className="grid" style={{ gridTemplateColumns: `minmax(0,1fr) 56px ${barsWidth}px 42px` }}>
       <span className="col-start-2 row-start-1 text-center text-2xs leading-4 text-muted-foreground">
         {timelineSpanText(timeline.span, m)}
       </span>
       {subWindows.length > 0 ? (
-        <div className="col-start-3 row-start-1 ms-[3px] flex items-end gap-1 text-2xs leading-4 text-muted-foreground">
+        <div className="col-start-3 row-start-1 ms-[3px] flex items-end gap-3 text-2xs leading-4 text-muted-foreground">
           <span className="w-[37px] truncate text-center">{poolWindow.label}</span>
           {subWindows.map((sub) => (
             <span
@@ -801,7 +801,7 @@ function VerticalMeter({ timeline, poolWindow, subWindows, now, trigger, m }: Me
           </Fragment>
         ))}
       </div>
-      <div className="col-start-3 row-start-2 ms-[3px] flex gap-1" style={{ height }}>
+      <div className="col-start-3 row-start-2 ms-[3px] flex gap-3" style={{ height }}>
         <div
           role="img"
           aria-label={barAriaLabel}

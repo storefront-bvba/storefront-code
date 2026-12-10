@@ -12,6 +12,7 @@ import {
   type ServerProviderUsageWindow,
 } from "@t3tools/contracts";
 import {
+  effectiveScopedWeeklyWindow,
   type ResetCreditChoice,
   paceOf,
   paceRemainingPercent,
@@ -234,9 +235,17 @@ export function AccountLimits(props: {
         <Text className="text-sm text-foreground-muted">{notice}</Text>
       ) : (
         <View className="gap-3">
-          {limits.windows.map((window) => (
-            <WindowRow key={window.id} window={window} color={color} now={now} />
-          ))}
+          {limits.windows.map((reported) => {
+            const window =
+              effectiveScopedWeeklyWindow(
+                props.driver,
+                reported,
+                limits.windows,
+                now,
+                limits.checkedAt,
+              )?.window ?? reported;
+            return <WindowRow key={window.id} window={window} color={color} now={now} />;
+          })}
         </View>
       )}
       {externalUsage ? (

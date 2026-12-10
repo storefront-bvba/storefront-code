@@ -196,11 +196,11 @@ describe("UsageLimitsPooled pool timeline", () => {
     );
 
     await expect.element(screen.getByText("59%", { exact: true })).toBeVisible();
-    await expect.element(screen.getByText("24%", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("51%", { exact: true })).toBeVisible();
     await expect
       .element(
         screen.getByRole("img", {
-          name: "Fable · Pool 24% used: soon@example.com 36%, mid@example.com 36%, late@example.com 0%",
+          name: "Fable · Pool 51% used: soon@example.com 100%, mid@example.com 52%, late@example.com 0%",
         }),
       )
       .toBeVisible();
@@ -210,6 +210,62 @@ describe("UsageLimitsPooled pool timeline", () => {
     expect(toggles.elements()).toHaveLength(1);
     await toggles.click();
     await expect.element(screen.getByText("late@example.com", { exact: true })).toBeVisible();
+  });
+
+  it("marks Fable segments as 100% when Weekly is exhausted and projects reset refill", async () => {
+    const cappedPresentations = new Map([
+      [
+        EnvironmentId.make("desk"),
+        {
+          entry: { target: { label: "Desk" } },
+          serverConfig: {
+            providers: [],
+            usageLimitSources: [
+              {
+                id: UsageLimitSourceId.make("hub"),
+                kind: "cliproxy" as const,
+                label: "Hub",
+                checkedAt: hours(-1),
+                accounts: [
+                  hubAccount("soon@example.com", 100, hours(32), false, 36),
+                  hubAccount("mid@example.com", 100, hours(58), false, 51),
+                  hubAccount("late@example.com", 48, hours(125), true, 70),
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    ]);
+
+    await using screen = await render(
+      <UsageLimitsPooled presentations={cappedPresentations} now={now} />,
+      { container: sized(900) },
+    );
+
+    // Weekly: (100 + 100 + 48) / 3 = 83%, after first reset 50%.
+    await expect.element(screen.getByText("83%", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("50%", { exact: true })).toBeVisible();
+    // Fable: (100 + 100 + 70) / 3 = 90%, after first reset 57%.
+    await expect.element(screen.getByText("90%", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("57%", { exact: true })).toBeVisible();
+    await expect
+      .element(
+        screen.getByRole("img", {
+          name: "Fable · Pool 90% used: soon@example.com 100%, mid@example.com 100%, late@example.com 70%",
+        }),
+      )
+      .toBeVisible();
+    // Only late@ has Fable room left; exhausted accounts must not appear in Fable's free track.
+    await expect
+      .element(screen.getByRole("button", { name: "late@example.com: 30% left" }))
+      .toBeVisible();
+    expect(screen.getByRole("button", { name: "soon@example.com: 64% left" }).elements()).toEqual(
+      [],
+    );
+    expect(screen.getByRole("button", { name: "mid@example.com: 49% left" }).elements()).toEqual(
+      [],
+    );
   });
 
   it("combines Antigravity into one card with Gemini first, Claude & GPT second, and rounded warning", async () => {
