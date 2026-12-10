@@ -176,7 +176,13 @@ patch, a PR, a sync, a decision, a finding.
       per model group, rounded expiring unused %). Shared layout in `providerUsageLayout`
       (`packages/shared/src/usageLimitsDisplay.ts`), web `apps/web/src/components/storefrontUsage/PoolTimelineCard.tsx`
       and mobile `apps/mobile/src/storefront/usage/PoolTimelineCard.tsx`, mounted in their
-      `UsageLimitsPooled.tsx`. Server `0.1.13-storefront.2539` (idle swap scheduled) and TestFlight `202612091217`. N1, N2.
+      `UsageLimitsPooled.tsx`. Server `0.1.13-storefront.2539` (live since 2026-12-09 23:44) and TestFlight `202612091217`. N1, N2.
+  55. `fork:` cap Claude Fable (50% share) and other `seven_day_*` sub-windows by remaining Weekly quota
+      (2026-12-10): `effectiveScopedWeeklyWindow` in `packages/shared/src/usageLimits.ts`, wired into
+      `poolMember`, `threadLimitWindows`, web `LimitWindows`, and mobile `AccountLimits`, plus clean
+      spacing between raised `new sessions` segments in web and mobile `PoolTimelineCard.tsx`. Upstream
+      PR [#52567](https://github.com/pingdotgg/t3code/pull/52567) (`fix/claude-fable-weekly-cap`).
+      Server `0.1.13-storefront.2541` (idle swap scheduled) and TestFlight `202612101127`. N1, N2.
 - **Run the guards** after every rebase: `node fork/scripts/check-telemetry.mjs` and
   `node fork/scripts/check-push-port.mjs` (upstream changed relay code that F5 copied). The Linux build runs
   it on the source, runs `fork/scripts/check-build.sh`, and checks its own archive with
