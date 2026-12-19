@@ -9,6 +9,7 @@ import {
   ComposerDictationLevelPill,
   VoiceWaveform,
 } from "../../voice-input/ComposerDictationControl";
+import { LiveVoiceTranscriptBlock } from "../../../storefront/voice/LiveVoiceTranscript";
 import type { useVoiceInputController } from "../../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../../voice-input/voiceInputPresentation";
 
@@ -27,11 +28,11 @@ export function ScheduledTaskPromptField(props: {
   const voice = props.voiceInput;
   const presentation = resolveVoiceComposerPresentation(voice.state, m);
   const phase = voice.state.phase;
+  const showDictationTranscript =
+    phase === "recording" || phase === "transcribing" || phase === "post-processing";
   // The bars cover an empty prompt from the start of recording until the transcript lands. A
   // prompt that already had text stays readable, and its level floats above it instead.
-  const dictationCoversDraft =
-    !voice.draftHadText &&
-    (phase === "recording" || phase === "transcribing" || phase === "post-processing");
+  const dictationCoversDraft = !voice.draftHadText && showDictationTranscript;
   const dictationLevelFloats =
     voice.draftHadText && (phase === "recording" || phase === "transcribing");
 
@@ -40,6 +41,9 @@ export function ScheduledTaskPromptField(props: {
       <Text className="text-sm text-foreground-muted">
         <T>Prompt</T>
       </Text>
+      {showDictationTranscript ? (
+        <LiveVoiceTranscriptBlock recording={phase === "recording"} />
+      ) : null}
       <View className="flex-row items-end">
         {dictationLevelFloats ? (
           <View pointerEvents="none" className="absolute inset-x-0 bottom-full z-10 pb-1">

@@ -608,10 +608,13 @@ export const make = Effect.fn("storefront.push.HostAgentActivity.make")(function
       const endedBefore = DateTime.formatIso(
         DateTime.subtract(now, { milliseconds: ENDED_LIVE_ACTIVITY_AGGREGATE_RETENTION_MS }),
       );
+      const expiredBefore = DateTime.formatIso(
+        DateTime.subtract(now, { milliseconds: MAX_AGENT_ACTIVITY_ROW_TTL_MS }),
+      );
       yield* saveOrLog((devices) =>
         DeviceStore.clearExpiredAggregates(
           DeviceStore.pruneDevices(devices, { registeredBefore }),
-          endedBefore,
+          { endedBefore, expiredBefore },
         ),
       );
     }),

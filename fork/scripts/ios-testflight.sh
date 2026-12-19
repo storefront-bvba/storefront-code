@@ -3,9 +3,9 @@
 #
 #   ASC_KEY_ID=… ASC_ISSUER_ID=… fork/scripts/ios-testflight.sh
 #
-# Needs Xcode (the version upstream builds with, see fork/GOAL-CURRENT-STATUS.md), mise with
-# node@26.13.1 and pnpm@12.14.0, CocoaPods, `pnpm install` done, and the App Store Connect API key
-# in ~/.appstoreconnect/private_keys/AuthKey_<ASC_KEY_ID>.p8 (or ASC_KEY_PATH).
+# Needs Xcode (the version upstream builds with, see fork/GOAL-CURRENT-STATUS.md), mise with the
+# node and pnpm versions in package.json, CocoaPods, `pnpm install` done, and the App Store Connect
+# API key in ~/.appstoreconnect/private_keys/AuthKey_<ASC_KEY_ID>.p8 (or ASC_KEY_PATH).
 # Signing is automatic: Xcode creates or reuses certificates, App Groups and profiles through the
 # API key. Over SSH the login keychain is locked: unlock it first in the same SSH session
 # (`security unlock-keychain`), or pass KEYCHAIN_PASSWORD_FILE. Its lock settings are left alone.
@@ -28,8 +28,9 @@ OUT="$ROOT/build/ios/$BUILD_NUMBER"
 
 export PATH="/opt/homebrew/bin:$PATH" LANG=en_US.UTF-8 EXPO_NO_GIT_STATUS=1 CI=1
 export APP_VARIANT="$VARIANT" STOREFRONT_BUILD_NUMBER="$BUILD_NUMBER" T3CODE_MOBILE_UPDATES_ENABLED=0
-NODE_VERSION=$(node -p "require('./package.json').engines.node")
-PNPM_VERSION=$(node -p "require('./package.json').packageManager.split('@')[1]")
+NODE_VERSION=$(sed -n 's/.*"node": "\([^"]*\)".*/\1/p' package.json | head -n 1)
+PNPM_VERSION=$(sed -n 's/.*"packageManager": "pnpm@\([^"]*\)".*/\1/p' package.json | head -n 1)
+[ -n "$NODE_VERSION" ] && [ -n "$PNPM_VERSION" ] || { echo "could not read node/pnpm version from package.json" >&2; exit 1; }
 run() { mise exec "node@$NODE_VERSION" "pnpm@$PNPM_VERSION" -- "$@"; }
 
 echo "== Storefront Code $VARIANT, build $BUILD_NUMBER, commit $(git rev-parse --short HEAD)"
