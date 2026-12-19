@@ -73,6 +73,16 @@ export function MobileCiStatusStrip() {
   );
 }
 
+/** Whether a thread row should show the CI/deploy waiting dot in its top-right corner. */
+export function useHasMobileThreadCiDot(
+  environmentId: EnvironmentId,
+  projectId: ProjectId,
+  pendingBackgroundTasks: ReadonlyArray<PendingBackgroundTaskLike> | undefined,
+): boolean {
+  const entry = useProjectCiStatus(environmentId, projectId);
+  return entry !== null && isThreadWaitingOnCi(pendingBackgroundTasks);
+}
+
 /** Small 8pt dot in a thread row's top-right corner when that thread is waiting on CI/deploy. */
 export function MobileThreadCiDot(props: {
   readonly environmentId: EnvironmentId;

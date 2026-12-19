@@ -6,6 +6,7 @@
  */
 import type { SpeechTranscriptionOptions } from "@t3tools/contracts";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
+import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -46,6 +47,8 @@ const DeepgramConfig = Config.all({
 
 const API_KEY = /^[\x21-\x7e]{16,512}$/;
 const KEEPALIVE_INTERVAL = "4 seconds";
+// Guard against a stuck client billing Deepgram indefinitely while matching upstream's uncapped UX.
+const MAX_LIVE_STREAM_MS = 60 * 60_000;
 const KEEP_ALIVE_MESSAGE = '{"type":"KeepAlive"}';
 const CLOSE_STREAM_MESSAGE = '{"type":"CloseStream"}';
 
@@ -214,12 +217,16 @@ export const makeDeepgramClient = Effect.gen(function* () {
         heard = received;
       }
     }).pipe(Effect.forkScoped);
+    const startedAt = yield* Clock.currentTimeMillis;
     const stopped = Deferred.isDone(ended);
     return {
       feed: Effect.fn("DeepgramClient.feed")(function* (bytes: Uint8Array) {
         if (yield* stopped) {
           yield* Deferred.await(ended);
           return yield* failure(operation, "Deepgram ended the stream early.");
+        }
+        if ((yield* Clock.currentTimeMillis) - startedAt > MAX_LIVE_STREAM_MS) {
+          return yield* failure(operation, "Voice recording reached the 60-minute limit.");
         }
         const payload = yield* prepare(bytes);
         received += bytes.byteLength;

@@ -34,6 +34,7 @@ import {
   ComposerDictationLevelPill,
   VoiceWaveform,
 } from "../voice-input/ComposerDictationControl";
+import { LiveVoiceTranscriptBlock } from "../../storefront/voice/LiveVoiceTranscript";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
 
@@ -95,12 +96,12 @@ export function IssueCommentComposer(props: {
     onChangeSelection: setSelection,
   });
   const voicePresentation = resolveVoiceComposerPresentation(voiceInput.state, m);
+  const showDictationTranscript =
+    voiceInput.state.phase === "recording" ||
+    voiceInput.state.phase === "transcribing" ||
+    voiceInput.state.phase === "post-processing";
   // The bars cover the draft from the start of recording until the transcript lands.
-  const dictationCoversDraft =
-    !voiceInput.draftHadText &&
-    (voiceInput.state.phase === "recording" ||
-      voiceInput.state.phase === "transcribing" ||
-      voiceInput.state.phase === "post-processing");
+  const dictationCoversDraft = !voiceInput.draftHadText && showDictationTranscript;
   // A comment that already had text stays readable; its level floats above the composer instead.
   const dictationLevelFloats =
     voiceInput.draftHadText &&
@@ -279,6 +280,9 @@ export function IssueCommentComposer(props: {
             paddingVertical: chrome.paddingVertical,
           }}
         >
+          {showDictationTranscript ? (
+            <LiveVoiceTranscriptBlock recording={voiceInput.state.phase === "recording"} />
+          ) : null}
           {props.blocked !== null ? (
             <View className="h-[44px] flex-row items-center">
               <Text

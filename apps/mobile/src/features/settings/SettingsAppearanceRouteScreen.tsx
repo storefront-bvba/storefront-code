@@ -1,5 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { saveMobilePreferences, usageLimitsShowUsedAtom } from "../../state/preferences";
+import { AsyncResult } from "effect/reactivity";
+import {
+  mobilePreferencesAtom,
+  saveMobilePreferences,
+  usageLimitsShowUsedAtom,
+} from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { useGT } from "gt-react-native";
@@ -21,6 +26,10 @@ export function SettingsAppearanceRouteScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const showUsed = useAtomValue(usageLimitsShowUsedAtom);
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const threadUsageIndicatorEnabled = AsyncResult.isSuccess(preferences)
+    ? preferences.value.threadUsageIndicatorEnabled !== false
+    : null;
   const savePreferences = useAtomCommand(saveMobilePreferences);
 
   return (
@@ -47,6 +56,13 @@ export function SettingsAppearanceRouteScreen() {
             disabled={showUsed === null}
             value={showUsed === true}
             onValueChange={(value) => void savePreferences({ usageLimitsShowUsed: value })}
+          />
+          <SettingsSwitchRow
+            label={gt`Show in threads`}
+            subtitle={gt`Show the thread's tightest usage limit in the corner of a thread.`}
+            disabled={threadUsageIndicatorEnabled === null}
+            value={threadUsageIndicatorEnabled === true}
+            onValueChange={(value) => void savePreferences({ threadUsageIndicatorEnabled: value })}
           />
           <SettingsRow icon="text.alignleft" label={gt`Thread rows`} target="SettingsThreadRows" />
         </SettingsSection>

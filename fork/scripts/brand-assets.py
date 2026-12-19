@@ -8,6 +8,7 @@ Writes, all derived from the one S mark:
   glass S), so iOS renders the light, dark, tinted and clear looks itself.
 - fork/assets/storefront-ios-1024.png: the same icon flat, for places that take a PNG.
 - fork/assets/storefront-splash-1024.png: the gradient S on transparency, for the splash screen.
+- fork/assets/storefront-welcome-mark.png: the gradient S in upstream's 420x324 welcome mark box.
 - apps/mobile/assets/widget/T3Mark.svg: the S as a template image for the widget and Live Activity
   (the asset keeps upstream's name, so upstream's widget code finds it).
 It also prints the path for apps/mobile/src/components/T3Wordmark.tsx (105-unit box).
@@ -58,9 +59,9 @@ def write(path: pathlib.Path, text: str) -> None:
     print("wrote", path.relative_to(ROOT))
 
 
-def svg_to_png(svg: str, png: pathlib.Path, size: int) -> None:
+def svg_to_png(svg: str, png: pathlib.Path, width: int, height: int | None = None) -> None:
     subprocess.run(
-        ["rsvg-convert", "-w", str(size), "-h", str(size), "-o", str(png)],
+        ["rsvg-convert", "-w", str(width), "-h", str(height or width), "-o", str(png)],
         input=svg.encode(),
         check=True,
     )
@@ -135,6 +136,17 @@ splash = (
     f'<path d="{splash_path}" fill="url(#s)"/></svg>'
 )
 svg_to_png(splash, ASSETS / "storefront-splash-1024.png", 1024)
+
+# Welcome motion mark: upstream's WelcomeIntro expects a 420x324 transparent mark.
+welcome_size = 260.0
+welcome_path = flatten(welcome_size / 105, (420 - welcome_size) / 2, (324 - welcome_size) / 2)
+welcome_mark = (
+    f'<svg width="420" height="324" viewBox="0 0 420 324" xmlns="http://www.w3.org/2000/svg">'
+    f'<defs><linearGradient id="w" x1="80" y1="0" x2="340" y2="324" gradientUnits="userSpaceOnUse">'
+    f'<stop offset="0" stop-color="{PURPLE}"/><stop offset="1" stop-color="{CYAN}"/></linearGradient></defs>'
+    f'<path d="{welcome_path}" fill="url(#w)"/></svg>'
+)
+svg_to_png(welcome_mark, ASSETS / "storefront-welcome-mark.png", 420, 324)
 
 # Widget and Live Activity: a template image (only its shape counts) in upstream's 1.5:1 frame,
 # the S at the left like upstream's "T3".

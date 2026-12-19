@@ -6,7 +6,7 @@
 #   fork/scripts/check-build.sh       from an installed checkout (pnpm install done)
 #
 # It runs, in about four minutes on 24 cores:
-# - the typecheck of every package;
+# - the lint and typecheck of every package (`effect-tsgo vp lint --type-check`);
 # - the unit tests of every package and app except the server, web browser tests and the desktop
 #   app (those need Chromium or Electron; the full server suite runs one file at a time and takes
 #   far longer than a build);
@@ -22,12 +22,10 @@ base=${CHECK_BUILD_BASE:-$(git describe --tags --abbrev=0 --exclude '*-*' HEAD)}
 
 # Tests that fail by design in the fork, by name (vitest matches "<describe> <test>"):
 # our own bundle IDs (apps/mobile/app.config.test.ts) and our own release repository
-# (apps/mobile/src/features/settings/environment-maintenance.test.ts, packages/ssh/src/tunnel.test.ts).
+# (apps/mobile/src/features/settings/environment-maintenance.test.ts).
 EXPECTED_FAILURES=(
 	"keeps the iOS and Android identifiers"
 	"keeps nightly and preview hosts on their channel without using the anonymous API quota"
-	"finds a published preview beyond the ten-entry feed and first API page"
-	"only downloads a release archive the host can run: Darwin arm64"
 )
 skip=$(printf '%s|' "${EXPECTED_FAILURES[@]}")
 not_expected="^(?!.*(${skip%|})).*\$"

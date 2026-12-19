@@ -86,11 +86,16 @@ export function withStorefrontIdentity(upstream: ExpoConfig): ExpoConfig {
     ...options,
     appleSignIn: false,
   }));
-  config.plugins = mapPlugin(config.plugins, "expo-splash-screen", (options) => ({
-    ...options,
-    image: STOREFRONT_SPLASH,
-    dark: { ...(options.dark as Record<string, unknown>), image: STOREFRONT_SPLASH },
-  }));
+  config.plugins = mapPlugin(config.plugins, "expo-splash-screen", (options) => {
+    const { ios: _upstreamIos, ...rest } = options;
+    return {
+      ...rest,
+      image: STOREFRONT_SPLASH,
+      resizeMode: "contain",
+      imageWidth: 220,
+      dark: { ...(options.dark as Record<string, unknown>), image: STOREFRONT_SPLASH },
+    };
+  });
 
   const extra = (config.extra ?? {}) as Record<string, any>;
   if (extra.eas) delete extra.eas.projectId;

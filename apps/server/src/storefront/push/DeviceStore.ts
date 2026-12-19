@@ -239,18 +239,21 @@ export function setApsEnvironment(
   return next;
 }
 
-/** `LiveActivities.clearExpiredAggregates`: drops stale ended aggregates after the display window. */
-export function clearExpiredAggregates(devices: DeviceMap, endedBefore: string): DeviceMap {
+/** `LiveActivities.clearExpiredAggregates`: drops stale ended or expired aggregates. */
+export function clearExpiredAggregates(
+  devices: DeviceMap,
+  input: { readonly endedBefore: string; readonly expiredBefore: string },
+): DeviceMap {
   let next: Map<string, DeviceRecord> | null = null;
   for (const [id, device] of devices) {
     const liveActivity = device.liveActivity;
-    if (
-      liveActivity !== null &&
-      liveActivity.activityPushToken === null &&
+    if (liveActivity === null || liveActivity.lastAggregate === null) continue;
+    const expired = liveActivity.updatedAt < input.expiredBefore;
+    const endedStale =
+      liveActivity.updatedAt < input.endedBefore &&
       liveActivity.endedAt !== null &&
-      liveActivity.endedAt < endedBefore &&
-      liveActivity.lastAggregate !== null
-    ) {
+      (liveActivity.lastDeliveryAt === null || liveActivity.endedAt >= liveActivity.lastDeliveryAt);
+    if (expired || endedStale) {
       next ??= new Map(devices);
       next.set(id, {
         ...device,
