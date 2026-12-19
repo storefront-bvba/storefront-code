@@ -203,6 +203,7 @@
     "./speech": "./src/speech.ts",
     "./pinOrderKey": "./src/pinOrderKey.ts",
     "./usageLimitsCopy": "./src/usageLimitsCopy.ts",
+    "./usageLimitsDisplay": "./src/usageLimitsDisplay.ts",
     "./usageFormatCopy": "./src/usageFormatCopy.ts",
     "./speechCopy": "./src/speechCopy.ts",
     "./threadLinksCopy": "./src/threadLinksCopy.ts",

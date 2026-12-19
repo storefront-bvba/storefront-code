@@ -104,7 +104,10 @@ export function AgentActivityWidget(
     row && row.deepLink.startsWith("/") && !row.deepLink.startsWith("//")
       ? `t3code://${row.deepLink.slice(1)}`
       : null;
-  const deepLink = rowDeepLink(rows[0]);
+  // Storefront: after a row that needs you, a finished thread is the likelier reason to tap.
+  const deepLink = rowDeepLink(
+    rows.find((row) => phasePriority(row.phase) < 2 || row.phase === "completed") ?? rows[0],
+  );
 
   const background = accessory ? "clear" : isLightScheme ? "#ffffff" : "#1c1c1e";
   const rootModifiers = [

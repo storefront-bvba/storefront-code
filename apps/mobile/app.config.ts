@@ -2,6 +2,7 @@ import type { ExpoConfig } from "expo/config";
 
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
+import { withStorefrontIdentity } from "./storefront-identity.ts";
 
 type AppVariant = "development" | "preview" | "production";
 
@@ -524,4 +525,4 @@ const config: ExpoConfig = {
   },
 };
 
-export default config;
+export default withStorefrontIdentity(config);

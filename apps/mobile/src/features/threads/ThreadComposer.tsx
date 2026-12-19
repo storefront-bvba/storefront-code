@@ -153,6 +153,7 @@ import {
 } from "../voice-input/ComposerDictationControl";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { rawAudioChoiceAtom } from "../voice-input/VoiceInputProvider";
+import { LiveVoiceTranscriptBlock } from "../../storefront/voice/LiveVoiceTranscript";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { attachVoiceRecording } from "../voice-input/rawAudio";
 import { hasEnvironmentVoiceCapture } from "../voice-input/voiceDestination";
@@ -851,6 +852,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     // Arm after send so preference reads and native Activity startup do not delay tap-frame feedback.
     armAgentAwarenessLiveActivityForLocalWork({
       environmentId: props.environmentId,
+      threadId: props.selectedThread.id,
       threadTitle: props.selectedThread.title,
       projectTitle: props.environmentLabel ?? "T3 Code",
     });
@@ -1113,6 +1115,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 {attachmentBlockReason}
               </Text>
             </View>
+          ) : null}
+          {showDictationLevel ? (
+            <LiveVoiceTranscriptBlock recording={isRecordingDictation} />
           ) : null}
           <View
             onLayout={(event) => {

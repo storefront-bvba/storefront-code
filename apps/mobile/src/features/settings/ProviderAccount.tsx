@@ -671,7 +671,8 @@ function ProviderAccountSummary({
   readonly email: string | undefined;
 }) {
   const gt = useGT();
-  const [revealed, setRevealed] = useState(false);
+  // Storefront Code (fork): account names show unless hidden with a tap (Wouter, 2026-11-27).
+  const [revealed, setRevealed] = useState(true);
   const says = email ? gt`Signed in as ${{ email: revealed ? email : "••••••@••••••" }}` : status;
   const under = name === null ? program : [program, says].filter(Boolean).join(" · ");
   const content = (

@@ -44,6 +44,7 @@ import { startEnvironmentThemeRepaint } from "./hooks/useEnvironmentTheme";
 import { startThemeBackground } from "./themeBackground";
 import { readLocalStorageValue, subscribeLocalStorageKey } from "./hooks/useLocalStorage";
 import { startHostEnvironmentLookup } from "./state/primaryEnvironment";
+import { installLocalHostExternalLinkInterceptor } from "./storefront/openExternal";
 import {
   ensureClientSettingsHydrated,
   getClientSettings,
@@ -356,6 +357,8 @@ export function startAppServices(): AppRouter {
   startWorkspaceFocus(router);
   startThreadVisitedMigration(appAtomRegistry);
   startSshPasswordPromptQueue();
+
+  installLocalHostExternalLinkInterceptor();
 
   return router;
 }

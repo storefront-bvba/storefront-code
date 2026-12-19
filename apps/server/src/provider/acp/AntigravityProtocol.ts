@@ -74,7 +74,10 @@ const ANTIGRAVITY_SCHEDULE_TITLES = new Set(["Run schedule", "Running schedule"]
  * itself when it finishes. A daemon may never finish.
  */
 export function antigravityToolOutlivesPrompt(toolCall: AcpToolCallState): boolean {
-  if (toolCall.title !== undefined && ANTIGRAVITY_SCHEDULE_TITLES.has(toolCall.title)) return true;
+  if (toolCall.title !== undefined && ANTIGRAVITY_SCHEDULE_TITLES.has(toolCall.title)) {
+    const input = toolCall.data.rawInput;
+    return !(Predicate.isObject(input) && input.IsDaemon === true);
+  }
   return antigravityCommandOutlivesPrompt(toolCall);
 }
 
