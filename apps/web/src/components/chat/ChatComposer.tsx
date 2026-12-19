@@ -202,6 +202,7 @@ import {
   ComposerSpeechControls,
   ComposerSpeechNotice,
 } from "./ComposerSpeechButton";
+import { ComposerThreadUsage } from "../storefrontUsage/ThreadUsageIndicators";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import { shortcutLabelForCommand, type ShortcutMatchContext } from "../../keybindings";
 import {
@@ -5347,6 +5348,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     keepFullHistory={props.keepFullHistory}
                     onToggleKeepFullHistory={props.onToggleKeepFullHistory}
                   >
+                    <ComposerThreadUsage />
                     {speechControls}
                     <VoiceInputSetup
                       environmentId={speechInput.transcriptionEnvironmentId}
@@ -5385,6 +5387,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   >
                     {composerControls}
                   </div>
+                  {/* Storefront Code (fork): the collapsed composer has no footer, so the ring sits here. */}
+                  {restingControlsVisible ? (
+                    <div className="absolute inset-y-0 right-0 flex items-center">
+                      <ComposerThreadUsage />
+                    </div>
+                  ) : null}
                 </div>
               </div>
             ) : null}

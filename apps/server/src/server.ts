@@ -69,6 +69,7 @@ import * as MathSpeech from "./speech/MathSpeech.ts";
 import * as SpeechAligner from "./speech/SpeechAligner.ts";
 import * as SpeechService from "./speech/SpeechService.ts";
 import * as CloudSpeech from "./speech/CloudSpeech.ts";
+import * as DeepgramSpeech from "./storefront/deepgram/DeepgramSpeech.ts";
 import { speechHttpApiLayer } from "./speech/http.ts";
 import * as OpenRouterSignIn from "./speech/OpenRouterSignIn.ts";
 import { speechStreamRouteLayer } from "./speech/stream.ts";
@@ -150,6 +151,11 @@ import * as Keybindings from "./keybindings.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
 import * as AgentAwarenessRelay from "./relay/AgentAwarenessRelay.ts";
+import * as StorefrontCiHttp from "./storefront/ci/http.ts";
+import * as StorefrontPowerHttp from "./storefront/power/http.ts";
+import * as StorefrontPushHttp from "./storefront/push/http.ts";
+import * as StorefrontShellHttp from "./storefront/shell/http.ts";
+import * as StorefrontVoiceHttp from "./storefront/voice/http.ts";
 import { hasCloudPublicConfig } from "./cloud/publicConfig.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import * as ManagedLimits from "./policy/managedLimits.ts";
@@ -1002,6 +1008,11 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provide(speechHttpApiLayer),
       Layer.provide(ServerHttp.layerServerEnvironmentHttpApi),
       Layer.provide(WebhookRoute.layer.pipe(Layer.provide(RelayDeliveryProof.layer))),
+      Layer.provide(StorefrontCiHttp.layer),
+      Layer.provide(StorefrontPushHttp.layer),
+      Layer.provide(StorefrontPowerHttp.layer),
+      Layer.provide(StorefrontShellHttp.layer),
+      Layer.provide(StorefrontVoiceHttp.layer),
       Layer.provide(AuthHttp.layerAuthenticatedAuth),
       Layer.provide(ServerHttp.layerApiBodyLimit),
     ),
@@ -1018,6 +1029,7 @@ const layerMakeRoutes = Layer.mergeAll(
     Ws.layer,
     speechStreamRouteLayer,
     SpeechSynthesisStreams.speechSynthesisAudioRouteLayer,
+    StorefrontVoiceHttp.streamRouteLayer,
   ),
   McpGatewayHttp.layer.pipe(
     Layer.provide(
@@ -1088,6 +1100,7 @@ const layerMakeRoutes = Layer.mergeAll(
           SpeechService.layer.pipe(
             Layer.provide(layerServerSettings),
             Layer.provide(SpeechCleanupTagger.layer),
+            DeepgramSpeech.override,
           ),
           SpeechAligner.layer.pipe(Layer.provideMerge(LocalSpeechSynthesis.layer)),
           MathSpeech.layer,

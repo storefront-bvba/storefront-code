@@ -13,6 +13,7 @@ import {
   type ServerProviderUsageWindow,
 } from "@t3tools/contracts";
 import {
+  effectiveScopedWeeklyWindow,
   type ResetCreditChoice,
   paceOf,
   paceRemainingPercent,
@@ -20,7 +21,12 @@ import {
   usageLimitDisplayPercent,
   resetCountdown,
 } from "@t3tools/shared/usageLimits";
-import { formatDuration, limitsNotice, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
+import {
+  formatResetsIn,
+  limitsNotice,
+  resetCreditChoices,
+  resetTimeText,
+} from "@t3tools/shared/usageLimitsCopy";
 import { msg, T, useGT, useMessages, Var } from "gt-react-native";
 import { type ReactNode, use, useContext, useRef, useState } from "react";
 import { Atom } from "effect/reactivity";
@@ -159,7 +165,8 @@ function WindowRow(props: {
 }
 
 function AccountInstanceLabel({ value }: { readonly value: string }) {
-  const [revealed, setRevealed] = useState(false);
+  // Storefront Code (fork): account names show unless hidden with a tap (Wouter, 2026-11-27).
+  const [revealed, setRevealed] = useState(true);
   const gt = useGT();
   if (!value.includes("@")) {
     return (
@@ -228,9 +235,17 @@ export function AccountLimits(props: {
         <Text className="text-sm text-foreground-muted">{notice}</Text>
       ) : (
         <View className="gap-3">
-          {limits.windows.map((window) => (
-            <WindowRow key={window.id} window={window} color={color} now={now} />
-          ))}
+          {limits.windows.map((reported) => {
+            const window =
+              effectiveScopedWeeklyWindow(
+                props.driver,
+                reported,
+                limits.windows,
+                now,
+                limits.checkedAt,
+              )?.window ?? reported;
+            return <WindowRow key={window.id} window={window} color={color} now={now} />;
+          })}
         </View>
       )}
       {externalUsage ? (
@@ -391,23 +406,15 @@ export function useRefreshLimits(
   };
 }
 
+// Storefront Code (fork): a reset is a clock time, never a countdown, as on web (Wouter, 2026-11-27).
 export function resetLabels(
   window: ServerProviderUsageWindow,
   now: number,
   resolve: MessageResolver,
 ): { readonly full: string; readonly compact: string } | null {
-  const countdown = resetCountdown(window, now);
-  if (countdown === null) return null;
-  if (countdown.kind === "now") {
-    const full = resolve(msg({ context: "usage limit" })`resets now`);
-    return { full, compact: full };
-  }
-  if (countdown.kind === "momentarily") {
-    const momentarily = resolve(msg("Resets momentarily"));
-    return { full: momentarily, compact: momentarily };
-  }
-  const duration = formatDuration(countdown.ms, resolve);
-  return { full: resolve(msg`resets in ${{ duration }}`), compact: duration };
+  const full = formatResetsIn(window, now, resolve);
+  if (full === null) return null;
+  return { full, compact: formatResetsIn(window, now, resolve, "in") ?? full };
 }
 
 export function refillLabel(
@@ -427,6 +434,6 @@ export function refillLabel(
   return resolve(
     msg({
       context: "usage limit refill",
-    })`↻ +${{ percent }}% in ${{ duration: formatDuration(countdown.ms, resolve) }}`,
+    })`↻ +${{ percent }}% ${{ when: resetTimeText(now + countdown.ms, now, undefined, resolve) }}`,
   );
 }

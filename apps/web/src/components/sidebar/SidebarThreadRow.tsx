@@ -98,6 +98,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { ThreadRowCiDot } from "../storefrontCi/CiStatusBadge";
 import {
   AlarmClockFilledIcon,
   CircleAlertFilledIcon,
@@ -2012,6 +2013,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             ) : null}
             {pinIndicator}
             {hostPressureIcon}
+            <ThreadRowCiDot
+              environmentId={thread.environmentId}
+              projectId={thread.projectId}
+              pendingBackgroundTasks={thread.pendingBackgroundTasks}
+            />
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
             {multiline || !shows("issues") ? null : issueBadge}
             {isRegeneratingTitle ? (
@@ -2238,6 +2244,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               {hostPressureIcon}
               {renderLine("top", topTokens.slice(leadingTopTokens))}
             </div>
+            <ThreadRowCiDot
+              environmentId={thread.environmentId}
+              projectId={thread.projectId}
+              pendingBackgroundTasks={thread.pendingBackgroundTasks}
+            />
             {sortable?.isDragging ? (
               dragDestination
             ) : (

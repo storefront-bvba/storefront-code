@@ -68,6 +68,7 @@ import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { resolveAgentAwarenessPlatformPresentation } from "./SettingsRouteScreen.logic";
 import { openAccount } from "../layout/account-presentation";
+import { HostPushNotificationsScreen } from "../../storefront/push/HostPushNotificationsScreen";
 
 const updateLiveActivityPreference = createEnvironmentCommand(connectionAtomRuntime, {
   label: "updateLiveActivityPreference",
@@ -192,6 +193,7 @@ function useNotificationsReady(): boolean {
 
 export function SettingsNotificationsRouteScreen() {
   const gt = useGT();
+  if (!hasCloudPublicConfig()) return <HostPushNotificationsScreen />;
   if (!hasCloudPublicConfig()) {
     return (
       <SettingsScreen title={gt`Notifications`}>

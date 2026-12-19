@@ -33,6 +33,7 @@ import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
 import * as Settings from "../serverSettings.ts";
 import { makeCliproxyApi } from "./cliproxyApi.ts";
+import { hubOrigin } from "../storefront/usage/hubOrigin.ts";
 
 const decodeHttpQuotaJson = Schema.decodeUnknownEffect(Schema.fromJsonString(HttpQuotaResponse));
 const decodeHttpQuotaResponse = Effect.fn("UsageLimitSources.decodeHttpQuotaResponse")(function* (
@@ -84,6 +85,18 @@ function sourceLabel(id: string, config: UsageLimitSourceConfig): string {
 }
 
 /**
+ * Storefront Code (fork): HTTP 401/403 (expired or rejected login) and HTTP 503 (hub reported
+ * account unavailable, e.g. t3hub auth_error) are account availability errors — never hide them
+ * behind a stale reading like 0%.
+ */
+function isTerminalHubAccountFailure(
+  account: UsageLimitSourceSnapshot["accounts"][number],
+): boolean {
+  const message = account.usageLimits.unavailable?.message;
+  return typeof message === "string" && /\bHTTP (?:401|403|503)\b/.test(message);
+}
+
+/**
  * A refused read of one account keeps its last good reading, as provider probes keep their bars
  * (see ServerProviderUsageLimits); a reading with none to keep stays listed as unreadable.
  */
@@ -101,6 +114,7 @@ function keepLastGoodReadings(
       ...source,
       accounts: source.accounts.map((account) => {
         if (account.usageLimits.unavailable?.reason !== "probeFailed") return account;
+        if (isTerminalHubAccountFailure(account)) return account;
         // Without a listed login, a reused auth file name cannot be told apart from the old one.
         if (account.email === undefined && account.workspaceId === undefined) return account;
         const last = before.accounts.find(
@@ -201,7 +215,7 @@ export const make = Effect.gen(function* () {
       label: sourceLabel(id, config),
       ...(config.kind === "cliproxy" && url && /^https?:$/.test(url.protocol)
         ? {
-            origin: url.origin,
+            origin: yield* hubOrigin(url),
             endpoint: `${url.origin}${url.pathname.replace(/(\/management\.html)?\/*$/i, "")}`,
           }
         : {}),

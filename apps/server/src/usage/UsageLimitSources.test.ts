@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- pre-existing fork test */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import {
@@ -378,6 +379,103 @@ it.effect("reads a management key from its secret provider", () => {
     ),
   );
 });
+
+it.effect(
+  "drops a stale reading when a hub account fails with HTTP 401 or 503 (expired login / unavailable)",
+  () => {
+    let statusCode = 200;
+    return Effect.gen(function* () {
+      const sources = yield* UsageLimitSources.make;
+      const read = Effect.gen(function* () {
+        yield* sources.refresh;
+        const [source] = yield* sources.current;
+        return source?.accounts[0];
+      });
+      const good = yield* read;
+      expect(good?.usageLimits.windows.map((window) => window.usedPercent)).toEqual([0]);
+      expect(good?.usageLimits.unavailable).toBeUndefined();
+
+      statusCode = 401;
+      const expired = yield* read;
+      expect(expired?.usageLimits.windows).toEqual([]);
+      expect(expired?.usageLimits.unavailable).toEqual({
+        reason: "probeFailed",
+        message: "The provider refused the hub request (HTTP 401).",
+      });
+      expect(expired?.plan).toBe("Claude Ultra Subscription");
+
+      statusCode = 200;
+      expect((yield* read)?.usageLimits.unavailable).toBeUndefined();
+
+      statusCode = 503;
+      const unavailable = yield* read;
+      expect(unavailable?.usageLimits.windows).toEqual([]);
+      expect(unavailable?.usageLimits.unavailable).toEqual({
+        reason: "probeFailed",
+        message: "The provider refused the hub request (HTTP 503).",
+      });
+    }).pipe(
+      Effect.provide([
+        ServerSettings.layerTest({
+          usageLimitSources: {
+            [UsageLimitSourceId.make("hub")]: {
+              kind: "cliproxy",
+              url: "http://hub.test:8318",
+              managementKey: "management-secret",
+              enabled: true,
+            },
+          },
+        }),
+        Layer.mock(BackgroundPolicy.BackgroundPolicy)({
+          shouldRunScopeWork: () => Effect.succeed(false),
+        }),
+        Layer.succeed(SecretResolver.SecretResolver, {
+          label: (provider) => Effect.succeed(provider),
+          read: (references) => Effect.succeed(references.map(() => undefined)),
+          invalidate: () => Effect.void,
+        }),
+        Layer.succeed(
+          HttpClient.HttpClient,
+          HttpClient.make((request) =>
+            Effect.sync(() => {
+              if (new URL(request.url).pathname.endsWith("/auth-files")) {
+                return HttpClientResponse.fromWeb(
+                  request,
+                  Response.json({
+                    files: [
+                      {
+                        id: "claude-a.json",
+                        auth_index: "claude-a.json",
+                        provider: "claude",
+                        email: "a@example.com",
+                        plan: "Ultra",
+                      },
+                    ],
+                  }),
+                );
+              }
+              return HttpClientResponse.fromWeb(
+                request,
+                Response.json(
+                  statusCode === 200
+                    ? {
+                        status_code: 200,
+                        body: JSON.stringify({
+                          five_hour: null,
+                          seven_day: { utilization: 0, resets_at: "2026-12-22T17:00:00Z" },
+                        }),
+                      }
+                    : { status_code: statusCode, body: "" },
+                ),
+              );
+            }),
+          ),
+        ),
+        NodeCrypto.layer,
+      ]),
+    );
+  },
+);
 
 const NOW = Date.parse("2026-11-13T12:00:00.000Z");
 const at = (hours: number) => DateTime.formatIso(DateTime.makeUnsafe(NOW + hours * 3_600_000));

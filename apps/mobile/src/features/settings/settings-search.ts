@@ -24,6 +24,12 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`link machine`,
     "tailscale",
   ],
+  SettingsSleepWake: [
+    msg({ context: "settings search keyword" })`sleep`,
+    msg({ context: "settings search keyword" })`wake`,
+    msg({ context: "settings search keyword" })`stay awake`,
+    msg({ context: "settings search keyword" })`suspend`,
+  ],
   SettingsNotifications: [
     msg({ context: "settings search keyword" })`push`,
     msg({ context: "settings search keyword" })`alerts`,

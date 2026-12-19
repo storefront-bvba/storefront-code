@@ -118,6 +118,11 @@ import {
   RelayEnvironmentMintResponse,
   RelayLinkProofRequest,
 } from "./relay.ts";
+import { makeStorefrontCiHttpApi } from "./storefrontCi.ts";
+import { makeStorefrontPowerHttpApi } from "./storefrontPower.ts";
+import { makeStorefrontPushHttpApi } from "./storefrontPush.ts";
+import { makeStorefrontShellHttpApi } from "./storefrontShell.ts";
+import { makeStorefrontVoiceHttpApi } from "./storefrontVoice.ts";
 
 const OptionalBearerHeaders = Schema.Struct({
   authorization: Schema.optionalKey(Schema.String),
@@ -1313,4 +1318,45 @@ export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentVoiceHttpApi)
   .add(EnvironmentConnectHttpApi)
   .add(EnvironmentWebhooksHttpApi)
-  .add(EnvironmentPeerLinkHttpApi) {}
+  .add(EnvironmentPeerLinkHttpApi)
+  .add(
+    makeStorefrontPushHttpApi({
+      auth: EnvironmentAuthenticatedAuth,
+      requestInvalid: EnvironmentRequestInvalidError,
+      scopeRequired: EnvironmentScopeRequiredError,
+      internal: EnvironmentInternalError,
+    }),
+  )
+  .add(
+    makeStorefrontCiHttpApi({
+      auth: EnvironmentAuthenticatedAuth,
+      requestInvalid: EnvironmentRequestInvalidError,
+      scopeRequired: EnvironmentScopeRequiredError,
+      internal: EnvironmentInternalError,
+    }),
+  )
+  .add(
+    makeStorefrontPowerHttpApi({
+      auth: EnvironmentAuthenticatedAuth,
+      requestInvalid: EnvironmentRequestInvalidError,
+      scopeRequired: EnvironmentScopeRequiredError,
+      internal: EnvironmentInternalError,
+    }),
+  )
+  .add(
+    makeStorefrontShellHttpApi({
+      auth: EnvironmentAuthenticatedAuth,
+      requestInvalid: EnvironmentRequestInvalidError,
+      scopeRequired: EnvironmentScopeRequiredError,
+      internal: EnvironmentInternalError,
+    }),
+  )
+  .add(
+    makeStorefrontVoiceHttpApi({
+      auth: EnvironmentAuthenticatedAuth,
+      bodyLimit: EnvironmentVoiceBodyLimit,
+      requestInvalid: EnvironmentRequestInvalidError,
+      scopeRequired: EnvironmentScopeRequiredError,
+      internal: EnvironmentInternalError,
+    }),
+  ) {}

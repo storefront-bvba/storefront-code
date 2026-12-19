@@ -55,6 +55,8 @@ function fixture(
       email?: string;
       disabled?: boolean;
       project_id?: string;
+      plan?: string;
+      new_sessions?: boolean;
       id_token?: { chatgpt_account_id: string; plan_type?: string; chatgpt_plan_type?: string };
     }>;
     upstream?: (request: RequestBody) => { status: number; body: unknown };
@@ -287,6 +289,42 @@ describe("CLIProxyAPI built-in management API", () => {
     }),
   );
 
+  it.effect("names a Claude account's plan when the hub lists it", () =>
+    Effect.gen(function* () {
+      const test = fixture({
+        accounts: [
+          { ...accounts[0]!, provider: "claude", plan: "Ultra" },
+          { ...accounts[1]!, provider: "claude" },
+        ],
+        upstream: () => ({
+          status: 200,
+          body: { seven_day: { utilization: 50, resets_at: "2099-01-01T00:00:00Z" } },
+        }),
+      });
+      const { accounts: result } = yield* (yield* test.api).readAccounts(config);
+      expect(result.map((account) => account.plan)).toEqual([
+        "Claude Ultra Subscription",
+        "Claude Subscription",
+      ]);
+    }),
+  );
+
+  it.effect("marks the Claude account the hub sends new sessions to", () =>
+    Effect.gen(function* () {
+      const test = fixture({
+        accounts: [
+          { ...accounts[0]!, provider: "claude" },
+          { ...accounts[1]!, provider: "claude", new_sessions: true },
+        ],
+        upstream: () => ({
+          status: 200,
+          body: { seven_day: { utilization: 50, resets_at: "2099-01-01T00:00:00Z" } },
+        }),
+      });
+      const { accounts: result } = yield* (yield* test.api).readAccounts(config);
+      expect(result.map((account) => account.newSessions)).toEqual([undefined, true]);
+    }),
+  );
   it.effect("reads an xAI account as Grok with Grok CLI headers", () =>
     Effect.gen(function* () {
       const test = fixture({

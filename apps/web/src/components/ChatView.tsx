@@ -86,6 +86,7 @@ import {
   useComposerSendHeld,
 } from "./chat/preparingComposerImages";
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
+import { usePublishThreadUsage } from "./storefrontUsage/threadUsage";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { useChatShortcuts } from "./chat/useChatShortcuts";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
@@ -1807,6 +1808,18 @@ export default function ChatView(props: ChatViewProps) {
   });
   // Updating a queued message saves `/usage-limits` as its text.
   const usageLimitsOffered = providerOffersUsageLimits && !queuedRunEdit.isEditing;
+  // Storefront Code (fork): the sidebar strip and the composer ring show this thread's limits;
+  // a click opens the usage panel and a second click closes it.
+  const toggleUsageLimits = useStableCallback(() =>
+    usageLimitsBanner ? usageLimitsBanner.onDismiss?.() : void openUsageLimits(),
+  );
+  usePublishThreadUsage({
+    providerInstanceId: activeProviderInstanceId,
+    model: activeUsageModel,
+    providers: providerStatuses,
+    sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
+    open: toggleUsageLimits,
+  });
   const {
     beginLocalDispatch,
     resetLocalDispatch,

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   resolveThreadFeedReflowAnchor,
   resolveThreadFeedSubmissionAnchor,
+  shouldFollowThreadFeedSubmission,
 } from "./thread-feed-scroll-position";
 
 describe("resolveThreadFeedSubmissionAnchor", () => {
@@ -55,5 +56,37 @@ describe("resolveThreadFeedReflowAnchor", () => {
 
   it("finds no anchor when the reading line is past the visible rows", () => {
     expect(resolveThreadFeedReflowAnchor(rows, state, 2150)).toBeUndefined();
+  });
+});
+
+describe("shouldFollowThreadFeedSubmission", () => {
+  const send = {
+    contentReady: true,
+    anchoredToSubmission: false,
+    dismissingKeyboard: true,
+    readerAtEnd: true,
+  };
+
+  it("follows a send with the keyboard open only for a reader at the end", () => {
+    expect(shouldFollowThreadFeedSubmission(send)).toBe(true);
+    expect(shouldFollowThreadFeedSubmission({ ...send, readerAtEnd: false })).toBe(false);
+  });
+
+  it("follows the anchored first message wherever the reader is", () => {
+    expect(
+      shouldFollowThreadFeedSubmission({
+        ...send,
+        anchoredToSubmission: true,
+        dismissingKeyboard: false,
+        readerAtEnd: false,
+      }),
+    ).toBe(true);
+    expect(
+      shouldFollowThreadFeedSubmission({
+        ...send,
+        anchoredToSubmission: true,
+        contentReady: false,
+      }),
+    ).toBe(false);
   });
 });

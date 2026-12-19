@@ -171,6 +171,7 @@ import { editPendingThreadMessage } from "../../state/edit-pending-thread-messag
 import { environmentCatalog } from "../../connection/catalog";
 import { useThreadDevicePreviewCount } from "../../state/device";
 import { ThreadBrowserFloat } from "../browser/ThreadBrowserFloat";
+import { ThreadUsageIndicator } from "./ThreadUsageIndicator";
 import { previewEnvironment, useThreadServerBrowserTabCount } from "../../state/preview";
 import { useHtmlRenderTheme } from "./HtmlRenderWebView";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
@@ -258,7 +259,10 @@ import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
 import { ReadAloudBar } from "../read-aloud/ReadAloudBar";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
-import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-scroll-position";
+import {
+  resolveThreadFeedSubmissionAnchor,
+  shouldFollowThreadFeedSubmission,
+} from "./thread-feed-scroll-position";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
 import type { OrchestrationV2ProviderSession } from "@t3tools/contracts";
@@ -1556,6 +1560,7 @@ function ThreadDetailBody(
                 environmentThreadDetails.quietVisibleTurnItemsAtom(props.selectedThreadDetailRef),
               )
               .some(({ item }) => item.type === "user_message"));
+    const readerAtEnd = isAtEnd;
     // Runs only once the send path has validated the draft and is about to deliver it, so an
     // empty submit, a queued-message edit, or `/feedback` leaves approvals alone.
     const approvalsToDecline = props.activePendingApprovals;
@@ -1621,9 +1626,12 @@ function ThreadDetailBody(
     });
     setAnchorMessageId(nextAnchorMessageId);
     if (!dismissingKeyboard) composerEditorRef.current?.blur();
-    const followSubmission =
-      contentPresentationKind === "ready" &&
-      (dismissingKeyboard || nextAnchorMessageId === messageId);
+    const followSubmission = shouldFollowThreadFeedSubmission({
+      contentReady: contentPresentationKind === "ready",
+      anchoredToSubmission: nextAnchorMessageId === messageId,
+      dismissingKeyboard,
+      readerAtEnd,
+    });
     if (dismissingKeyboard || followSubmission) {
       // Commit the optimistic row before UIKit chooses the closing scroll offset.
       requestAnimationFrame(() => {
@@ -1912,6 +1920,14 @@ function ThreadDetailBody(
         <View className="flex-1" />
       )}
 
+      {showContent && !props.draftMode ? (
+        <ThreadUsageIndicator
+          serverConfig={props.serverConfig}
+          modelSelection={props.selectedThread.modelSelection}
+          top={navigationHeaderHeight + 8}
+          onOpen={showUsageLimits}
+        />
+      ) : null}
       {showContent ? (
         <ThreadBrowserFloat
           key={selectedThreadKey}

@@ -294,7 +294,7 @@ export const make = Effect.gen(function* () {
       ignoredFileListing: true,
       ignoredFileSearch: true,
       windowsDrivePaths,
-      triage: true,
+      triage: false, // Storefront Code: triage clones upstream T3 Code and files issues there.
       oneTimeSchedules: true,
       freshContext: true,
       scheduledTaskThreadModes: true,

@@ -35,6 +35,9 @@ import { environmentSession, sessionHasScope } from "../../state/session";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { uuidv4 } from "../../lib/uuid";
 import { createEnvironmentTranscriber } from "./environmentTranscriber";
+import { liveEnvironment } from "../../storefront/voice/liveVoice";
+import { markVoiceRoute } from "../../storefront/voice/wakingVoice";
+import { wakingVoiceTranscriber } from "../../storefront/voice/wakingVoiceRoute";
 import { readVoiceGrant, writeVoiceGrant, type VoiceGrant } from "./voiceGrantStorage";
 
 const storedGrant = Atom.make(Effect.promise(readVoiceGrant)).pipe(Atom.keepAlive);
@@ -173,14 +176,16 @@ function environmentTranscriber(
 ) {
   const provider = cloud?.provider;
   const model = cloud?.provider === "openrouter" ? cloud.model : undefined;
-  return createEnvironmentTranscriber({
+  const live = cloud ? null : liveEnvironment(prepared, canSend, runSpeech);
+  const transcriber = createEnvironmentTranscriber({
     canSend,
     prepare: async (signal) => {
       if (provider) {
         await runSpeech(requireCloudSpeechKey(prepared, provider), signal, canSend);
         return "auto";
       }
-      const status = await runSpeech(getEnvironmentSpeechStatus(prepared), signal, canSend);
+      const status = await (live?.status(signal) ??
+        runSpeech(getEnvironmentSpeechStatus(prepared), signal, canSend));
       if (!status.supported)
         throw new VoiceTranscriptionError({ code: "unavailable", message: status.reason });
       if (status.state === "missing-model")
@@ -226,6 +231,7 @@ function environmentTranscriber(
         )
       ).text,
   });
+  return live ? live.wrap(transcriber) : transcriber;
 }
 
 const speechAtom = <A, E>(
@@ -276,13 +282,19 @@ export const voiceRouteAtom = Atom.make((get) => {
   );
   const connection = get(connectionAtom);
   const registry = get.registry;
+  const canSendWith = (current: PreparedConnection) => () =>
+    registry.get(voiceGrantAtom) === grant && registry.get(connectionAtom) === current;
+  // Storefront Code (fork): a sleeping environment the wake relay can wake still takes dictation.
+  const waking =
+    !connection && !cloud && hasEnvironmentVoiceCapture
+      ? wakingVoiceTranscriber(get, grant.destination.environmentId, connectionAtom, (current) =>
+          environmentTranscriber(current, canSendWith(current)),
+        )
+      : null;
   return {
-    transcriber:
-      connection &&
-      environmentTranscriber(
-        connection,
-        () => registry.get(voiceGrantAtom) === grant && registry.get(connectionAtom) === connection,
-        cloud,
-      ),
+    transcriber: markVoiceRoute(
+      connection ? environmentTranscriber(connection, canSendWith(connection), cloud) : waking,
+      grant,
+    ),
   };
 });

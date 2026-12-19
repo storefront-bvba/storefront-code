@@ -13,10 +13,9 @@ import {
   usageLimitDisplayPercent,
   type ResetCreditChoice,
 } from "@t3tools/shared/usageLimits";
-import { T, Var, useGT, useMessages, plural, part } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
-import { AlertTriangleIcon, ExternalLinkIcon, InfoIcon, TicketIcon } from "lucide-react";
+import { AlertTriangleIcon, ExternalLinkIcon, InfoIcon } from "lucide-react";
 import {
   createContext,
   Fragment,
@@ -39,15 +38,27 @@ import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
+import { ResetCreditDialog, useResetCredit } from "./UsageLimits";
+import {
+  BucketedUsageCard,
+  PoolTimelineCard,
+  type PoolTimelineTrigger,
+  UnavailablePoolCard,
+} from "../storefrontUsage/PoolTimelineCard";
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
   cursorUsageWindowDetails,
-  formatDuration,
   formatResetsIn,
   resetCreditChoices,
 } from "@t3tools/shared/usageLimitsCopy";
+import {
+  collectPoolUnavailableAccounts,
+  type PoolUnavailableAccount,
+  providerUsageLayout,
+  type ProviderSubWindow,
+  type ProviderUsageLayout,
+} from "@t3tools/shared/usageLimitsDisplay";
 
 export function accountInitials(email: string): string {
   const [local = "", domain = ""] = email.split("@");
@@ -113,9 +124,11 @@ function AccountName({
 }) {
   if (account.displayName) return <span className={className}>{account.displayName}</span>;
   if (account.email) {
+    // Storefront Code (fork): the whole account beside its chip, not only initials (Wouter, 2026-11-27).
     return (
-      <span className={cn("inline-flex min-w-0 items-center", className)}>
+      <span className={cn("inline-flex min-w-0 items-center gap-1.5", className)}>
         <AccountChip email={account.email} />
+        <span className="min-w-0 truncate">{account.email}</span>
       </span>
     );
   }
@@ -312,40 +325,61 @@ function ActiveSegmentPopover({
 }
 
 /**
- * The confirm is a sibling of the popover, not a child: dialogs stack under
- * popovers, and the popover closes as the confirm opens.
+ * Each redeemable account needs its own reset-credit state, so each gets its own level here; the
+ * confirm is a sibling of the popover, not a child: dialogs stack under popovers, and the popover
+ * closes as the confirm opens.
  */
-function PoolSegment({
-  account,
-  ...props
+function RedeemScope({
+  accounts,
+  redeems = new Map(),
+  children,
 }: {
-  readonly account: LimitAccount;
-  readonly window: LimitPoolMember["window"];
-  readonly reset: LimitPoolWindow["resets"][number] | undefined;
-  readonly refillPercent: number;
-  readonly color: string;
-  readonly now: number;
-  readonly index: number;
-  readonly showAccountName: boolean;
+  readonly accounts: readonly LimitAccount[];
+  readonly redeems?: ReadonlyMap<string, ReturnType<typeof useResetCredit>>;
+  readonly children: (redeems: ReadonlyMap<string, ReturnType<typeof useResetCredit>>) => ReactNode;
 }) {
+  const [account, ...rest] = accounts;
+  if (!account) return children(redeems);
+  const next = (
+    <RedeemScope accounts={rest} redeems={redeems}>
+      {children}
+    </RedeemScope>
+  );
   return account.redeem ? (
-    <RedeemableSegment account={account} redeemAt={account.redeem} {...props} />
+    <RedeemLevel
+      key={account.key}
+      account={account}
+      redeemAt={account.redeem}
+      rest={rest}
+      redeems={redeems}
+    >
+      {children}
+    </RedeemLevel>
   ) : (
-    <SegmentTriggers account={account} redeem={null} {...props} />
+    next
   );
 }
 
-function RedeemableSegment({
+function RedeemLevel({
+  account,
   redeemAt,
-  ...props
-}: Omit<Parameters<typeof SegmentTriggers>[0], "redeem"> & {
+  rest,
+  redeems,
+  children,
+}: {
+  readonly account: LimitAccount;
   readonly redeemAt: NonNullable<LimitAccount["redeem"]>;
+  readonly rest: readonly LimitAccount[];
+  readonly redeems: ReadonlyMap<string, ReturnType<typeof useResetCredit>>;
+  readonly children: (redeems: ReadonlyMap<string, ReturnType<typeof useResetCredit>>) => ReactNode;
 }) {
   const redeem = useResetCredit(redeemAt.environmentId);
   const gt = useGT();
   return (
     <>
-      <SegmentTriggers redeem={redeem} {...props} />
+      <RedeemScope accounts={rest} redeems={new Map([...redeems, [account.key, redeem]])}>
+        {children}
+      </RedeemScope>
       <ResetCreditDialog
         open={redeem.confirming}
         onOpenChange={redeem.setConfirming}
@@ -355,8 +389,8 @@ function RedeemableSegment({
       />
       {/* The popover closed before the confirm, so progress and the outcome need a home outside it. */}
       {redeem.busy || redeem.status ? (
-        <span role="status" className="col-span-full text-xs text-muted-foreground">
-          <AccountName account={props.account} className="font-medium text-foreground" />{" "}
+        <span role="status" className="text-xs text-muted-foreground">
+          <AccountName account={account} className="font-medium text-foreground" />{" "}
           {redeem.busy ? gt`Using reset credit…` : redeem.status}
         </span>
       ) : null}
@@ -364,332 +398,87 @@ function RedeemableSegment({
   );
 }
 
-function SegmentTriggers({
-  account,
-  window,
-  reset,
-  redeem,
-  refillPercent,
-  color,
-  now,
-  index,
-  showAccountName,
-}: SegmentPayload & {
-  readonly refillPercent: number;
-  readonly color: string;
-  readonly now: number;
-  readonly index: number;
-  readonly showAccountName: boolean;
-}) {
-  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
-  const popover = use(SegmentPopoverContext) ?? undefined;
-  const payload: SegmentPayload = { account, window, reset, redeem };
-  const remaining = remainingPercent(window);
-  const displayed = usageLimitDisplayPercent(remaining, showUsed);
-  const timeLeft = paceRemainingPercent(window, now);
-  const [segmentRef, paceMark] = usePaceMark(
-    timeLeft === null ? null : usageLimitDisplayPercent(timeLeft, showUsed),
-  );
-  const m = useMessages();
-  const resetsIn = formatResetsIn(window, now, m);
-  const refillIn = formatResetsIn(window, now, m, "refill");
-  const credits = account.limits.resetCredits?.availableCount ?? 0;
-  const gt = useGT();
-  const name =
-    account.displayName ?? (account.email ? accountInitials(account.email) : account.driver);
-  const segmentLabel = [
-    showUsed
-      ? gt`${{ name }}: ${{ used: displayed }}% used`
-      : gt`${{ name }}: ${{ remaining }}% left`,
-    resetsIn,
-    timeLeft === null ? null : gt`${{ timeLeft }}% of the window left`,
-    credits
-      ? gt`${plural(
-          { count: credits },
-          {
-            one: part`${{ count: credits }} reset credit banked`,
-            other: part`${{ count: credits }} reset credits banked`,
-          },
-        )}`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
-  const showRefillHatch = remaining < 100 && Boolean(reset) && refillPercent > 0;
-  const hatchWidth = Math.min(100 - remaining, refillPercent);
-  // A bare 45° gradient repeats every 5√2px, so some stripes rasterize thinner; a whole-pixel tile doesn't.
-  const hatchPattern = {
-    backgroundImage: `repeating-linear-gradient(135deg, transparent 0 1px, ${color} 1px 2px, transparent 2px 50%)`,
-    backgroundSize: "7px 7px",
-  };
-  return (
-    <>
-      <PopoverTrigger
-        handle={popover}
-        payload={payload}
-        openOnHover
-        render={
-          <button
-            ref={segmentRef}
-            type="button"
-            style={{ gridColumn: index, gridRow: 1, ...paceMark?.gappedTrack }}
-            aria-label={segmentLabel}
-            className="relative h-5 min-w-0 cursor-pointer rounded-md bg-muted text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[popup-open]:ring-1 data-[popup-open]:ring-inset data-[popup-open]:ring-border @2xl/pool:h-8"
-          />
-        }
-      >
-        <div aria-hidden className="absolute inset-0 overflow-hidden rounded-md">
-          {/* Clipped inside the rounded clip so the bar's own corners keep their antialiasing. */}
-          <div className="absolute inset-0" style={paceMark?.gap}>
-            <div
-              aria-hidden
-              className="absolute inset-y-0 left-0 overflow-hidden rounded-md"
-              style={{ width: `${displayed}%` }}
-            >
-              <div className="absolute inset-0 opacity-35" style={{ backgroundColor: color }} />
-              {showUsed && showRefillHatch && displayed > 0 ? (
-                <div
-                  aria-hidden
-                  className="absolute inset-y-0 right-0 opacity-20"
-                  style={{
-                    width: `${(hatchWidth / displayed) * 100}%`,
-                    ...hatchPattern,
-                  }}
-                />
-              ) : null}
-            </div>
-            {!showUsed && showRefillHatch ? (
-              <div
-                aria-hidden
-                className="absolute inset-y-0 right-0 opacity-20"
-                style={{
-                  width: `${hatchWidth}%`,
-                  ...hatchPattern,
-                }}
-              />
-            ) : null}
-          </div>
-        </div>
-        {paceMark ? (
-          <span
-            aria-hidden
-            className="absolute inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
-            style={paceMark.tick}
-          />
-        ) : null}
-        <span
-          aria-hidden
-          className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-md text-3xs leading-none font-semibold text-foreground/80 tabular-nums @2xl/pool:hidden"
-        >
-          {index}
-        </span>
-        <div className="relative hidden h-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md px-2 text-xs @2xl/pool:flex">
-          {showAccountName ? (
-            <AccountName
-              account={account}
-              className="min-w-0 truncate font-medium text-foreground"
-            />
-          ) : null}
-          {/* A single-account bar repeats the headline percentage. */}
-          {showAccountName ? (
-            <span className="shrink-0 font-semibold text-foreground tabular-nums">
-              {usageLimitDisplayPercent(remaining, showUsed)}%
-            </span>
-          ) : null}
-          {resetsIn || credits ? (
-            <span className="ms-auto flex min-w-0 items-center gap-1.5 overflow-hidden rounded-sm bg-background/85 px-1.5 py-0.5 text-2xs whitespace-nowrap text-foreground tabular-nums">
-              {refillIn ?? ""}
-              {credits ? (
-                <>
-                  {resetsIn ? (
-                    <span aria-hidden className="text-muted-foreground">
-                      ·
-                    </span>
-                  ) : null}
-                  <span aria-hidden className="inline-flex items-center gap-0.5 font-semibold">
-                    <TicketIcon className="size-3" aria-hidden />
-                    {credits}
-                  </span>
-                </>
-              ) : null}
-            </span>
-          ) : null}
-        </div>
-      </PopoverTrigger>
-      <LegendRow payload={payload} color={color} now={now} index={index} />
-    </>
-  );
-}
+const restoreKey = (window: Pick<LimitPoolWindow, "kind" | "id">, accountKey: string) =>
+  `${window.kind}:${window.id}:${accountKey}`;
 
-function LegendRow({
-  payload,
-  color,
-  now,
-  index,
-}: {
-  readonly payload: SegmentPayload;
-  readonly color: string;
-  readonly now: number;
-  readonly index: number;
-}) {
-  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
+const PoolTriggerContext = createContext<{
+  readonly restores: ReadonlyMap<string, LimitPoolWindow["resets"][number]>;
+  readonly redeems: ReadonlyMap<string, ReturnType<typeof useResetCredit>>;
+}>({ restores: new Map(), redeems: new Map() });
+
+/** Every part of an account on the pool timeline opens the same popover as before. */
+const PoolAccountTrigger: PoolTimelineTrigger = ({
+  account: { member },
+  window,
+  render,
+  hover,
+  children,
+}) => {
   const popover = use(SegmentPopoverContext) ?? undefined;
-  const { account, window } = payload;
-  const remaining = remainingPercent(window);
-  const m = useMessages();
-  const resetsIn = formatResetsIn(window, now, m, "refill");
-  const credits = account.limits.resetCredits?.availableCount ?? 0;
-  const gt = useGT();
+  const { restores, redeems } = use(PoolTriggerContext);
+  const reset = window
+    ? restores.get(restoreKey(window, member.account.key))
+    : restores.get(restoreKey(member.window, member.account.key));
   return (
     <PopoverTrigger
       handle={popover}
-      payload={payload}
-      style={{ gridColumn: "1 / -1", gridRow: index + 1 }}
-      render={<Button variant="ghost" size="compact" />}
-      className="min-w-0 @2xl/pool:hidden"
+      payload={{
+        account: member.account,
+        window: member.window,
+        reset,
+        redeem: redeems.get(member.account.key) ?? null,
+      }}
+      openOnHover={hover}
+      render={render}
     >
-      <span className="relative inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-3xs leading-none font-semibold text-foreground/80 tabular-nums">
-        <span
-          aria-hidden
-          className="absolute inset-0 rounded-sm opacity-35"
-          style={{ backgroundColor: color }}
-        />
-        <span className="sr-only">{`${gt`Segment`} `}</span>
-        <span className="relative">{index}</span>
-      </span>
-      <AccountName account={account} className="min-w-0 truncate font-medium text-foreground" />
-      <span className="shrink-0 font-semibold text-foreground tabular-nums">
-        {usageLimitDisplayPercent(remaining, showUsed)}%
-      </span>
-      <span className="ms-auto flex shrink-0 items-center gap-1.5 text-2xs text-muted-foreground tabular-nums">
-        {resetsIn ?? ""}
-        {credits ? (
-          <>
-            {resetsIn ? <span aria-hidden>·</span> : null}
-            <span
-              aria-hidden
-              className="inline-flex items-center gap-0.5 font-semibold text-foreground"
-            >
-              <TicketIcon className="size-3" aria-hidden />
-              {credits}
-            </span>
-            <span className="sr-only">
-              {gt`${plural(
-                { count: credits },
-                {
-                  one: part`${{ count: credits }} reset credit banked`,
-                  other: part`${{ count: credits }} reset credits banked`,
-                },
-              )}`}
-            </span>
-          </>
-        ) : null}
-      </span>
+      {children}
     </PopoverTrigger>
   );
-}
+};
 
-function PoolBar({
-  pool,
-  color,
-  now,
-}: {
-  readonly pool: LimitPoolWindow;
-  readonly color: string;
-  readonly now: number;
-}) {
-  const restores = new Map(pool.resets.map((reset) => [reset.member.account.key, reset]));
-  const gt = useGT();
-  return (
-    <div className="@container/pool min-w-0">
-      <div
-        className="grid gap-x-1 gap-y-1"
-        style={{ gridTemplateColumns: `repeat(${pool.columns.length}, minmax(0, 1fr))` }}
-      >
-        {pool.columns.map((member, position) =>
-          member.window ? (
-            <PoolSegment
-              key={member.account.key}
-              account={member.account}
-              window={member.window}
-              reset={restores.get(member.account.key)}
-              refillPercent={member.refillPercent}
-              color={normalizeProviderAccentColor(member.account.accentColor) ?? color}
-              now={now}
-              index={position + 1}
-              showAccountName={pool.columns.length > 1}
-            />
-          ) : pool.kind === "monthly" && member.account.limits.zeroSpendCap ? (
-            <div
-              key={member.account.key}
-              style={{ gridColumn: position + 1, gridRow: 1 }}
-              className="flex h-5 min-w-0 items-center justify-center gap-1.5 overflow-hidden rounded-md border border-dashed border-border text-3xs whitespace-nowrap text-muted-foreground @2xl/pool:h-8 @2xl/pool:justify-start @2xl/pool:px-2 @2xl/pool:text-xs"
-            >
-              <AccountName
-                account={member.account}
-                className="hidden min-w-0 truncate @2xl/pool:inline-flex"
-              />
-              {gt`$0 cap`}
-            </div>
-          ) : null,
-        )}
-      </div>
-    </div>
-  );
-}
-
+// Storefront Code (fork): the pool drawn as Expiring First draws it (PoolTimelineCard).
 function PoolWindowCard({
   pool,
-  color,
+  colorAccounts,
+  unavailableAccounts,
+  subWindows,
   now,
   label,
   description,
 }: {
   readonly pool: LimitPoolWindow;
-  readonly color: string;
+  readonly colorAccounts?: readonly LimitAccount[] | undefined;
+  readonly unavailableAccounts?: readonly PoolUnavailableAccount[] | undefined;
+  readonly subWindows?: readonly ProviderSubWindow[] | undefined;
   readonly now: number;
   readonly label?: string | null | undefined;
   readonly description?: string | undefined;
 }) {
-  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
-  const m = useMessages();
-  const nextRefill = pool.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
+  const allWindows = [pool, ...(subWindows?.map((sub) => sub.window) ?? [])];
+  const restores = new Map(
+    allWindows.flatMap((win) =>
+      win.resets.map((reset) => [restoreKey(win, reset.member.account.key), reset] as const),
+    ),
+  );
+  const accounts = colorAccounts ?? pool.members.map((member) => member.account);
   return (
-    <div className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
-      <div className="flex flex-col gap-1">
-        {label !== null ? (
-          <span className="text-sm font-medium text-foreground">{label ?? pool.label}</span>
-        ) : null}
-        <span className="flex items-baseline gap-2">
-          <span className="text-3xl font-semibold text-foreground tabular-nums">
-            {usageLimitDisplayPercent(pool.remainingPercent, showUsed)}%
-          </span>
-          <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-            <span>
-              {showUsed ? (
-                <T context="consumed usage percentage">used</T>
-              ) : (
-                <T context="remaining usage percentage">left</T>
-              )}
-            </span>
-            {pool.pace ? <PaceIcon pace={pool.pace} /> : null}
-          </span>
-        </span>
-        {nextRefill && pool.columns.length > 1 ? (
-          <span className="text-xs text-muted-foreground tabular-nums">
-            <T context="usage limit refill">
-              <span className="font-medium text-foreground">
-                ↻ +<Var>{nextRefill.restoresPercent}</Var>%
-              </span>{" "}
-              in <Var>{formatDuration(nextRefill.at - now, m)}</Var>
-            </T>
-          </span>
-        ) : null}
-      </div>
-      <PoolBar pool={pool} color={color} now={now} />
-      {description ? (
-        <p className="text-xs text-muted-foreground md:col-span-2">{description}</p>
-      ) : null}
+    <div className="flex flex-col gap-2">
+      <RedeemScope accounts={accounts}>
+        {(redeems) => (
+          <PoolTriggerContext value={{ restores, redeems }}>
+            <PoolTimelineCard
+              pool={pool}
+              colorAccounts={colorAccounts}
+              unavailableAccounts={unavailableAccounts}
+              subWindows={subWindows}
+              now={now}
+              label={label}
+              description={description}
+              trigger={PoolAccountTrigger}
+            />
+          </PoolTriggerContext>
+        )}
+      </RedeemScope>
     </div>
   );
 }
@@ -752,19 +541,67 @@ function ExternalUsageInfo({ link }: { readonly link: ExternalUsageLink }) {
   );
 }
 
+function BucketedPoolCard({
+  pool,
+  layout,
+  now,
+}: {
+  readonly pool: LimitPool;
+  readonly layout: Extract<ProviderUsageLayout, { readonly kind: "buckets" }>;
+  readonly now: number;
+}) {
+  const bucketWindows = layout.buckets.flatMap((bucket) => [
+    ...(bucket.weekly ? [bucket.weekly.window] : []),
+    ...(bucket.session ? [bucket.session.window] : []),
+  ]);
+  const restores = new Map(
+    bucketWindows.flatMap((win) =>
+      win.resets.map((reset) => [restoreKey(win, reset.member.account.key), reset] as const),
+    ),
+  );
+  return (
+    <div className="flex flex-col gap-2">
+      <RedeemScope accounts={pool.accounts}>
+        {(redeems) => (
+          <PoolTriggerContext value={{ restores, redeems }}>
+            <BucketedUsageCard layout={layout} now={now} trigger={PoolAccountTrigger} />
+          </PoolTriggerContext>
+        )}
+      </RedeemScope>
+    </div>
+  );
+}
+
 function PoolSection({
   pool,
+  unavailableAccounts,
   now,
   links,
 }: {
   readonly pool: LimitPool;
+  readonly unavailableAccounts: readonly PoolUnavailableAccount[];
   readonly now: number;
   readonly links: readonly ExternalUsageLink[];
 }) {
-  const color = barColor(pool.driver);
   const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
   const windows = displayLimitWindows(pool);
+  const layout = providerUsageLayout(pool, windows, now, unavailableAccounts);
   const m = useMessages();
+  const renderWindow = (window: LimitPoolWindow, index: number) => {
+    const details =
+      pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool, m) : undefined;
+    return (
+      <PoolWindowCard
+        key={`${window.kind}:${window.id}`}
+        pool={window}
+        colorAccounts={pool.accounts}
+        unavailableAccounts={index === 0 ? unavailableAccounts : undefined}
+        now={now}
+        label={details?.label}
+        description={details?.description}
+      />
+    );
+  };
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center gap-1">
@@ -782,20 +619,26 @@ function PoolSection({
           <ExternalUsageInfo key={`${link.driver}:${link.url}`} link={link} />
         ))}
       </div>
-      {windows.map((window) => {
-        const details =
-          pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool, m) : undefined;
-        return (
+      {layout.kind === "paired" ? (
+        <>
           <PoolWindowCard
-            key={`${window.kind}:${window.id}`}
-            pool={window}
-            color={color}
+            key={`${layout.primary.kind}:${layout.primary.id}`}
+            pool={layout.primary}
+            colorAccounts={pool.accounts}
+            unavailableAccounts={unavailableAccounts}
+            subWindows={layout.subWindows}
             now={now}
-            label={details?.label}
-            description={details?.description}
           />
-        );
-      })}
+          {layout.extras.map((window) => renderWindow(window, 1))}
+        </>
+      ) : layout.kind === "buckets" ? (
+        <>
+          <BucketedPoolCard pool={pool} layout={layout} now={now} />
+          {layout.extras.map((window) => renderWindow(window, 1))}
+        </>
+      ) : (
+        layout.windows.map(renderWindow)
+      )}
     </section>
   );
 }
@@ -813,8 +656,18 @@ export function UsageLimitsPooled({
   const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
   const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
+  const unavailableByDriver = collectPoolUnavailableAccounts(presentations);
+  const activeDrivers = new Set(pools.map((pool) => pool.driver));
+  const unavailableOnlyDrivers = [...unavailableByDriver.entries()].filter(
+    ([driver]) => !activeDrivers.has(driver),
+  );
+  const inlineErrorPrefixes = [...unavailableByDriver.values()].flatMap((accounts) =>
+    accounts.map((account) => `${account.sourceLabel} · ${account.name}: `),
+  );
   const quotaSources = collectHttpQuotaSources(presentations);
-  const notices = collectLimitNotices(presentations, m);
+  const notices = collectLimitNotices(presentations, m).filter(
+    (notice) => !inlineErrorPrefixes.some((prefix) => notice.startsWith(prefix)),
+  );
   const externalLinks = collectExternalUsageLinks(presentations, m);
   const unplacedLinks = externalLinks.filter(
     (link) => !pools.some((pool) => pool.driver === link.driver),
@@ -822,6 +675,7 @@ export function UsageLimitsPooled({
   return (
     <div className="flex flex-col gap-8">
       {pools.length === 0 &&
+      unavailableOnlyDrivers.length === 0 &&
       notices.length === 0 &&
       externalLinks.length === 0 &&
       quotaSources.length === 0 ? (
@@ -834,12 +688,31 @@ export function UsageLimitsPooled({
           <Fragment key={pool.driver}>
             <PoolSection
               pool={pool}
+              unavailableAccounts={unavailableByDriver.get(pool.driver) ?? []}
               now={now}
               links={externalLinks.filter((link) => link.driver === pool.driver)}
             />
           </Fragment>
         ))}
       </SegmentPopoverContext>
+      {unavailableOnlyDrivers.map(([driver, accounts]) => {
+        const label = providerClients.get(driver)?.label ?? String(driver);
+        return (
+          <section key={driver} className="flex flex-col gap-3">
+            <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
+              <ProviderInstanceIcon
+                driverKind={driver}
+                displayName={label}
+                indicatorBackground="var(--background)"
+                className="size-5"
+                iconClassName="size-4 text-foreground/80"
+              />
+              {label}
+            </h2>
+            <UnavailablePoolCard accounts={accounts} />
+          </section>
+        );
+      })}
       <Popover handle={segmentPopover} actionsRef={segmentPopoverActions}>
         {({ payload }) =>
           payload ? (

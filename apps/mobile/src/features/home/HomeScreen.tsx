@@ -40,6 +40,7 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import { NativeScrollViewMarker as ScrollViewMarker } from "../../native/NativeScrollViewMarker";
+import { MobileCiStatusStrip } from "../../storefront/ci/CiStatusBadge";
 import { GestureDetector, useNativeGesture } from "react-native-gesture-handler";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -1027,6 +1028,7 @@ export function HomeScreen(props: HomeScreenProps) {
           }
         />
       ) : null}
+      <MobileCiStatusStrip />
     </>
   );
 

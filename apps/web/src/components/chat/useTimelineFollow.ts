@@ -625,6 +625,9 @@ export function useTimelineFollow(input: TimelineFollowInput) {
 
   /** Arms the anchor for a message the user just sent, before its run exists. */
   const anchorNewTurn = (threadKey: string, messageId: MessageId) => {
+    const current = readFollow();
+    // A reader scrolled up into older messages keeps their place; the scroll-to-end pill takes them down.
+    if (current.mode !== "following" && !current.atEnd) return;
     if (boundaryScrollRef.current?.visit === visit) cancelBoundaryScroll();
     followStore.dispatch(visit, { type: "followEnd" });
     visitScroll().showScrollDebouncer.cancel();

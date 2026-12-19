@@ -20,6 +20,9 @@ import { getLocalVoiceTranscriber } from "../../native/voiceTranscription";
 import { createVoiceRecorder } from "../../native/voiceRecorder";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { getNativeShowcaseScene } from "../showcase/nativeShowcaseScene";
+import { createLiveVoiceRecorder } from "../../storefront/voice/liveVoiceRecorder";
+import { environmentTranscriptCleanup } from "../../storefront/voice/transcriptCleanup";
+import { keepsRecordingOnRouteChange } from "../../storefront/voice/wakingVoice";
 import {
   resolveVoiceInputState,
   voiceInputBlocksSubmission,
@@ -143,7 +146,7 @@ export const voiceInputAtom = Atom.make((get) => {
     create: (destination) =>
       destination === "local"
         ? createVoiceRecorder(VOICE_RECORDING_OPTIONS)
-        : new AudioModule.AudioRecorder(VOICE_RECORDING_OPTIONS),
+        : (createLiveVoiceRecorder() ?? new AudioModule.AudioRecorder(VOICE_RECORDING_OPTIONS)),
     onStatus: (status: RecordingStatus) => {
       session.controller.handleRecorderStatus({
         isFinished: status.isFinished,
@@ -177,6 +180,7 @@ export const voiceInputAtom = Atom.make((get) => {
       return transcriber === "checking" ? null : transcriber;
     },
     requestPermission: permission.requestPermission,
+    postProcess: environmentTranscriptCleanup(registry),
     configureRecording: async () => {
       const token = acquireAudioSession("recording");
       audioToken = token;
@@ -218,8 +222,11 @@ export const voiceInputAtom = Atom.make((get) => {
     publishAudioLevels: (levels) => audioLevels.set(levels),
     keepAwake: () => keepScreenAwake(`voice-input:${++keepAwakeSequence}`),
   });
-  get.subscribe(voiceRouteAtom, () => {
-    if (!session.getSnapshot().rawAudio) session.controller.cancel();
+  let previousRoute = registry.get(voiceRouteAtom);
+  get.subscribe(voiceRouteAtom, (route) => {
+    const keep = keepsRecordingOnRouteChange(previousRoute, route);
+    previousRoute = route;
+    if (!keep && !session.getSnapshot().rawAudio) session.controller.cancel();
   });
   get.subscribe(rawAudioChoiceAtom, (enabled) => {
     const { rawAudio, state } = session.getSnapshot();

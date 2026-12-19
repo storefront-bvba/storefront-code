@@ -374,6 +374,8 @@ export interface LimitAccount {
   readonly displayName: string | null;
   readonly email: string | undefined;
   readonly plan: string | undefined;
+  /** Storefront Code (fork): the hub sends new sessions to this account. */
+  readonly newSessions?: boolean;
   readonly accentColor: string | undefined;
   readonly environments: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
@@ -475,6 +477,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
           ? null
           : displayName,
       plan: planSources.get(key)?.plan ?? previous.plan ?? next.plan,
+      ...(next.newSessions ? { newSessions: true } : {}),
       accentColor: previous.accentColor ?? next.accentColor,
       environments,
       sourceLabel: environments.length > 0 ? null : (previous.sourceLabel ?? next.sourceLabel),
@@ -526,6 +529,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
           displayName: account.email ? null : hubAccountName(account),
           email: account.email,
           plan: account.plan,
+          ...(account.newSessions ? { newSessions: true } : {}),
           accentColor: undefined,
           environments: [],
           sourceLabel,
@@ -598,6 +602,8 @@ export interface LimitPoolWindow {
   >;
   readonly remainingPercent: number;
   readonly usedPercent: number;
+  /** Each member account's share of the pool's capacity, by account key; shares sum to 1. */
+  readonly shares: ReadonlyMap<string, number>;
   readonly pace: LimitPace | null;
   readonly paceRemainingPercent: number | null;
   readonly resets: ReadonlyArray<{
@@ -778,7 +784,78 @@ function poolKey(driver: ServerProvider["driver"], window: ServerProviderUsageWi
     : `${window.kind}:${window.id}`;
 }
 
+// Storefront Code (fork): Fable is a sub-quota capped at 50% of Claude Weekly, so remaining Weekly
+// covers at most (100 - w) / 0.5 = 2 * (100 - w)% of Fable (effective used >= 2 * w - 100%).
+// Other seven_day_* scopes have unknown shares, so only an exhausted Weekly (100%) caps them.
+const CLAUDE_SCOPED_WEEKLY_SHARE: Readonly<Record<string, number>> = {
+  seven_day_fable: 0.5,
+};
+
+const clampPercent = (value: number) => Math.max(0, Math.min(100, value));
+
+export function effectiveScopedWeeklyWindow(
+  driver: ServerProvider["driver"],
+  reported: ServerProviderUsageWindow,
+  windows: readonly ServerProviderUsageWindow[],
+  now: number,
+  checkedAt?: string,
+): { readonly window: ServerProviderUsageWindow; readonly refillPercent: number } | null {
+  if (
+    driver !== "claudeAgent" ||
+    reported.kind !== "weekly" ||
+    !reported.id.startsWith("seven_day_")
+  ) {
+    return null;
+  }
+  const overallWeekly = windows.find(
+    (window) => window.kind === "weekly" && window.id === "seven_day",
+  );
+  if (!overallWeekly) return null;
+
+  const weeklyUsed = clampPercent(overallWeekly.usedPercent);
+  const reportedUsed = clampPercent(reported.usedPercent);
+  const share = CLAUDE_SCOPED_WEEKLY_SHARE[reported.id];
+  const weeklyCapUsed =
+    share !== undefined
+      ? clampPercent(100 - (100 - weeklyUsed) / share)
+      : weeklyUsed >= 100
+        ? 100
+        : 0;
+  if (weeklyCapUsed <= reportedUsed) return null;
+
+  const weeklyReset = resetMillis(overallWeekly);
+  const subReset = resetMillis(reported);
+  const checkedAtMs = checkedAt === undefined ? Number.NaN : Date.parse(checkedAt);
+  const cutoff = Number.isFinite(checkedAtMs) ? Math.max(now, checkedAtMs) : now;
+  let resetsAt: string | undefined;
+  let refillPercent = 0;
+  // A stale or missing weekly clock cannot tell us when blocked quota becomes usable.
+  if (weeklyReset !== null && weeklyReset > cutoff) {
+    if (reported.resetsAt === undefined) {
+      resetsAt = overallWeekly.resetsAt;
+      refillPercent = weeklyCapUsed - reportedUsed;
+    } else if (subReset !== null && subReset > cutoff) {
+      resetsAt = overallWeekly.resetsAt;
+      refillPercent = subReset <= weeklyReset ? weeklyCapUsed : weeklyCapUsed - reportedUsed;
+    }
+  }
+  return {
+    // Weekly capping is not sub-window spending, so it has no sub-window pace clock.
+    window: { ...reported, usedPercent: weeklyCapUsed, resetsAt, windowDurationMins: undefined },
+    refillPercent,
+  };
+}
+
 function poolMember(account: LimitAccount, reported: ServerProviderUsageWindow, now: number) {
+  const cappedScoped = effectiveScopedWeeklyWindow(
+    account.driver,
+    reported,
+    account.limits.windows,
+    now,
+    account.limits.checkedAt,
+  );
+  if (cappedScoped) return { account, ...cappedScoped };
+
   const spentWeekly =
     reported.kind === "session"
       ? account.limits.windows.find(
@@ -905,6 +982,7 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
       ),
       usedPercent: Math.round(clampedUsed),
       remainingPercent: Math.round(100 - clampedUsed),
+      shares: new Map(members.map((m) => [m.account.key, weightOf.get(m)! / totalWeight])),
       pace: meanElapsed === null ? null : paceOfShares(timedUsed, meanElapsed),
       paceRemainingPercent: meanElapsed === null ? null : Math.round((1 - meanElapsed) * 100),
       resets,

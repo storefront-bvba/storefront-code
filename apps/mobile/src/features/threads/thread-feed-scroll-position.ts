@@ -61,3 +61,14 @@ export function resolveThreadFeedReflowAnchor(
   }
   return undefined;
 }
+
+export function shouldFollowThreadFeedSubmission(input: {
+  readonly contentReady: boolean;
+  readonly anchoredToSubmission: boolean;
+  readonly dismissingKeyboard: boolean;
+  readonly readerAtEnd: boolean;
+}): boolean {
+  if (!input.contentReady) return false;
+  // A reader scrolled up into older messages keeps their place; the scroll-to-end button takes them down.
+  return input.anchoredToSubmission || (input.dismissingKeyboard && input.readerAtEnd);
+}

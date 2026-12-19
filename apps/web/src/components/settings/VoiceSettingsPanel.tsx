@@ -125,6 +125,7 @@ import { toastManager } from "../ui/toast";
 import { MicrophoneOrderList } from "./MicrophoneOrderList";
 import { MicrophoneTest } from "./MicrophoneTest";
 import { CloudVoiceConfiguration, OpenRouterDictationModel } from "./CloudVoiceConfiguration";
+import { isStorefrontDeepgramStatus, StorefrontDeepgramVoiceRow } from "./StorefrontDeepgramVoice";
 import { ModelBenchmarks, orderSpeechLanguages } from "./SpeechModelComparison";
 import { languageLabel, SpeechLanguageSelect } from "./SpeechLanguageSelect";
 import { filterSpeechModels, type SpeechModelSort } from "./speechModelBrowser";
@@ -1511,6 +1512,10 @@ export function VoiceSettingsPanel() {
     (environment) => environment.environmentId === destination.localDefaultEnvironmentId,
   );
   const model = prepared && modelStatus?.supported ? modelStatus : null;
+  const isDeepgram = prepared !== null && isStorefrontDeepgramStatus(modelStatus);
+  const deepgramModel = isDeepgram
+    ? catalog.models.find((entry) => entry.id === modelStatus.modelId)
+    : undefined;
   const advancedTargetIds = [
     "voice-input",
     "voice-microphone",
@@ -1532,20 +1537,25 @@ export function VoiceSettingsPanel() {
     <SettingsPageContainer
       searchTargetFallbacks={{
         "speech-language":
-          model || destination.cloudProvider || destination.device
+          !isDeepgram && (model || destination.cloudProvider || destination.device)
             ? undefined
             : "voice-transcription-destination",
-        "speech-models": prepared ? undefined : "voice-transcription-destination",
-        "speech-hardware": prepared && model ? undefined : "voice-transcription-destination",
-        "speech-streaming": prepared && model ? undefined : "voice-transcription-destination",
+        "speech-silence-filtering": isDeepgram ? "voice-transcription-destination" : undefined,
+        "remove-filler-words": isDeepgram ? "voice-transcription-destination" : undefined,
+        "speech-models": prepared && !isDeepgram ? undefined : "voice-transcription-destination",
+        "speech-hardware":
+          prepared && model && !isDeepgram ? undefined : "voice-transcription-destination",
+        "speech-streaming":
+          prepared && model && !isDeepgram ? undefined : "voice-transcription-destination",
         "transcription-test": !prepared
           ? "voice-transcription-destination"
           : !model || model.state === "missing-model"
             ? "speech-models"
             : undefined,
         "speech-post-processing-model":
-          cleanupEnabled && settingsScope ? undefined : "speech-post-processing",
-        "speech-correction-word": cleanupEnabled ? undefined : "speech-post-processing",
+          cleanupEnabled && !isDeepgram && settingsScope ? undefined : "speech-post-processing",
+        "speech-correction-word":
+          cleanupEnabled && !isDeepgram ? undefined : "speech-post-processing",
       }}
     >
       <SettingsSection id="voice-transcription" title={gt`Transcription`}>
@@ -1615,7 +1625,15 @@ export function VoiceSettingsPanel() {
                             </span>
                           </T>
                         ) : destination.environmentId ? (
-                          (chosenEnvironment?.label ?? gt`Chosen environment (unavailable)`)
+                          <>
+                            {chosenEnvironment?.label ?? gt`Chosen environment (unavailable)`}
+                            {isDeepgram ? (
+                              <span className="text-muted-foreground">
+                                {" "}
+                                · {modelStatus.model ?? gt`Deepgram`}
+                              </span>
+                            ) : null}
+                          </>
                         ) : destinationValue === UNSET && localDefaultEnvironment ? (
                           localDefaultEnvironment.label
                         ) : destination.offerFirstRunSetup ? (
@@ -1744,21 +1762,31 @@ export function VoiceSettingsPanel() {
             }
           />
         )}
-        {prepared ? (
+        {prepared && isDeepgram ? (
+          <StorefrontDeepgramVoiceRow
+            status={modelStatus}
+            model={deepgramModel}
+            environmentId={
+              project?.environmentId ?? target?.environmentId ?? prepared.environmentId
+            }
+            projectId={project?.id ?? null}
+            projectName={project?.title ?? null}
+          />
+        ) : prepared ? (
           <SpeechModelSummaryRow
             prepared={prepared}
             language={settings.speechLanguage}
             catalog={catalog}
           />
         ) : null}
-        {!destination.cloudProvider && !destination.device && catalog.loading ? (
+        {!destination.cloudProvider && !destination.device && !isDeepgram && catalog.loading ? (
           <SettingsRow
             title={gt`Language`}
             description={gt`Checking which languages the model supports…`}
             control={<Skeleton shape="card" className="h-8 w-40 sm:h-7" />}
           />
         ) : null}
-        {(model || destination.cloudProvider || destination.device) && (
+        {!isDeepgram && (model || destination.cloudProvider || destination.device) && (
           <SettingsRow
             {...setting("speech-language")}
             title={gt`Language`}
@@ -1897,65 +1925,67 @@ export function VoiceSettingsPanel() {
               }
             />
           </AdvancedGroup>
-          <AdvancedGroup title={gt`Recognition`}>
-            {model?.supportsTranslation ? (
+          {!isDeepgram ? (
+            <AdvancedGroup title={gt`Recognition`}>
+              {model?.supportsTranslation ? (
+                <SettingsRow
+                  title={gt`Translate to English`}
+                  description={gt`Speak any language and get English text.`}
+                  control={
+                    <Switch
+                      aria-label={gt`Translate to English`}
+                      checked={settings.speechTranslateToEnglish}
+                      onCheckedChange={(checked) =>
+                        void updateClientSettings({ speechTranslateToEnglish: checked })
+                      }
+                    />
+                  }
+                />
+              ) : null}
               <SettingsRow
-                title={gt`Translate to English`}
-                description={gt`Speak any language and get English text.`}
+                {...setting("speech-silence-filtering")}
+                title={gt`Silence filtering`}
+                description={
+                  destination.device
+                    ? gt`Apple Speech handles silence itself.`
+                    : destination.cloudProvider === "openai"
+                      ? gt`OpenAI handles silence itself.`
+                      : gt`Skip silence and background noise before transcribing.`
+                }
                 control={
                   <Switch
-                    aria-label={gt`Translate to English`}
-                    checked={settings.speechTranslateToEnglish}
+                    aria-label={gt`Silence filtering`}
+                    disabled={destination.device || destination.cloudProvider === "openai"}
+                    checked={settings.speechSilenceFiltering}
                     onCheckedChange={(checked) =>
-                      void updateClientSettings({ speechTranslateToEnglish: checked })
+                      void updateClientSettings({ speechSilenceFiltering: checked })
                     }
                   />
                 }
               />
-            ) : null}
-            <SettingsRow
-              {...setting("speech-silence-filtering")}
-              title={gt`Silence filtering`}
-              description={
-                destination.device
-                  ? gt`Apple Speech handles silence itself.`
-                  : destination.cloudProvider === "openai"
-                    ? gt`OpenAI handles silence itself.`
-                    : gt`Skip silence and background noise before transcribing.`
-              }
-              control={
-                <Switch
-                  aria-label={gt`Silence filtering`}
-                  disabled={destination.device || destination.cloudProvider === "openai"}
-                  checked={settings.speechSilenceFiltering}
-                  onCheckedChange={(checked) =>
-                    void updateClientSettings({ speechSilenceFiltering: checked })
-                  }
-                />
-              }
-            />
-            <SettingsRow
-              {...setting("remove-filler-words")}
-              title={gt`Remove filler words`}
-              description={
-                destination.device
-                  ? gt`Not available with Apple Speech.`
-                  : gt`Drop “um” and “uh” from transcripts.`
-              }
-              control={
-                <Switch
-                  aria-label={gt`Remove filler words`}
-                  disabled={destination.device}
-                  checked={settings.speechRemoveFillerWords}
-                  onCheckedChange={(checked) =>
-                    void updateClientSettings({ speechRemoveFillerWords: checked })
-                  }
-                />
-              }
-            />
-            {prepared ? <SpeechEngineRows prepared={prepared} catalog={catalog} /> : null}
-          </AdvancedGroup>
-          {prepared && modelStatus ? (
+              <SettingsRow
+                {...setting("remove-filler-words")}
+                title={gt`Remove filler words`}
+                description={
+                  destination.device
+                    ? gt`Not available with Apple Speech.`
+                    : gt`Drop “um” and “uh” from transcripts.`
+                }
+                control={
+                  <Switch
+                    aria-label={gt`Remove filler words`}
+                    disabled={destination.device}
+                    checked={settings.speechRemoveFillerWords}
+                    onCheckedChange={(checked) =>
+                      void updateClientSettings({ speechRemoveFillerWords: checked })
+                    }
+                  />
+                }
+              />
+              {prepared ? <SpeechEngineRows prepared={prepared} catalog={catalog} /> : null}
+            </AdvancedGroup>
+          ) : null}
+          {prepared && modelStatus && !isDeepgram ? (
             <AdvancedGroup title={gt`Models`}>
               <SpeechModelBrowser
                 key={prepared.environmentId}
@@ -1974,7 +2004,7 @@ export function VoiceSettingsPanel() {
               <ProjectDictionaryRow />
             </AdvancedGroup>
           ) : null}
-          {cleanupEnabled ? (
+          {cleanupEnabled && !isDeepgram ? (
             <AdvancedGroup title={gt`Cleanup`}>
               <SettingsRow
                 title={gt`Instructions`}

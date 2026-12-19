@@ -140,6 +140,12 @@ function ConfiguredSettingsRouteScreen() {
           label: gt`Notifications`,
           target: "SettingsNotifications",
         },
+        {
+          id: "SettingsSleepWake",
+          icon: "moon",
+          label: gt`Sleep & wake`,
+          target: "SettingsSleepWake",
+        },
       ]}
     />
   );
@@ -150,7 +156,22 @@ function LocalSettingsRouteScreen() {
   const { savedConnectionsById } = useSavedRemoteConnections();
   return (
     <SettingsList
-      connections={[environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length)]}
+      connections={[
+        environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
+        // Storefront Code (fork): without T3 Connect the paired hosts send push themselves.
+        {
+          id: "SettingsNotifications",
+          icon: "bell.badge",
+          label: gt`Notifications`,
+          target: "SettingsNotifications",
+        },
+        {
+          id: "SettingsSleepWake",
+          icon: "moon",
+          label: gt`Sleep & wake`,
+          target: "SettingsSleepWake",
+        },
+      ]}
     />
   );
 }
