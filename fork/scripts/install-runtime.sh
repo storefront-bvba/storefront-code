@@ -26,6 +26,9 @@ LOG="$T3_HOME/backups/install-runtime.log"
 mkdir -p "$T3_HOME/backups"
 log() { printf '%s %s\n' "$(date -Is)" "$*" | tee -a "$LOG"; }
 
+exec 9>"$T3_HOME/backups/install-runtime.lock"
+flock -n 9 || { log "another install-runtime is already running, stopping"; exit 1; }
+
 file=$(basename "$ARCHIVE")
 name=${file%.tar.gz}                         # t3-<version>-linux-x64
 VERSION=${name#t3-}
@@ -82,7 +85,18 @@ chmod 700 "$BACKUP"
 for db in "$T3_HOME"/userdata/*.sqlite; do
 	# server-owner.sqlite only marks which process owns the data; the server holds it exclusively.
 	[ "$(basename "$db")" = server-owner.sqlite ] && continue
-	sqlite3 -cmd ".timeout 30000" "$db" ".backup '$BACKUP/$(basename "$db")'"
+	# sqlite3's `.backup` copies 100 pages per step and restarts from page 1 on any live WAL write,
+	# looping forever on multi-GB DBs; pages=-1 holds one WAL read snapshot and finishes in one pass.
+	python3 -I -c '
+import sqlite3, sys
+src = sqlite3.connect(sys.argv[1], timeout=30.0)
+dst = sqlite3.connect(sys.argv[2])
+try:
+    src.backup(dst, pages=-1)
+finally:
+    dst.close()
+    src.close()
+' "$db" "$BACKUP/$(basename "$db")"
 done
 sqlite3 "$BACKUP/statev2.sqlite" "pragma quick_check" | grep -qx ok || { log "backup check failed"; exit 1; }
 for f in settings.json keybindings.json environment-id anonymous-id server-runtime.json; do
