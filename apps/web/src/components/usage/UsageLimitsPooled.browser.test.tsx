@@ -60,6 +60,8 @@ it.each([
   );
   expect(defaultBadge).not.toBe(secondBadge);
 
+  // Storefront Code: wide enough for the horizontal pool, whose popover leaves the next account free.
+  await page.viewport(1280, 900);
   await using screen = await render(
     <RegistryContext.Provider value={appAtomRegistry}>
       <UsageLimitsPooled
