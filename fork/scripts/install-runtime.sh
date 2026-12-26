@@ -8,7 +8,8 @@
 # it finds in <T3 home>/runtime/versions. So this script hands the archive to T3's own installer:
 # 0. Stops if the new runtime refuses /etc/t3code/policy.json (a server refuses to start on one).
 # 1. Serves the archive and its SHA256SUMS as a release on 127.0.0.1 (T3CODE_RELEASE_BASE_URL).
-# 2. Waits until no thread has an active run (a restart would cut it off).
+# 2. Waits until no thread has an active run (a restart would cut it off), and again after the
+#    backup, which takes minutes on a large database.
 # 3. Backs up the databases (SQLite online backup, consistent while the server runs), the small
 #    config files, secrets/ (signing keys: without them every device pairs again) and attachments/
 #    to <T3 home>/backups/<timestamp>-before-<version>.
@@ -16,6 +17,10 @@
 #    release, then the running launcher snapshots SQLite, starts the new runtime as a trial and
 #    rolls back if it does not come up.
 # 5. Links `t3` on PATH to the new runtime and checks the result.
+# Optional environment, for a host that is never quiet:
+#   AGREED_THREADS="<thread id> ..."  threads whose work, with their subagents', may be running at the
+#                                     switch, because they agreed to it; T3 continues them afterwards.
+#   NOTIFY_THREAD=<thread id>         thread that gets the result as a message, so its agent can check.
 # The previous runtime stays installed for rollback. This session may run inside the service:
 # start it detached (systemd-run) when an agent runs it. Log: <T3 home>/backups/install-runtime.log
 set -euo pipefail
@@ -66,17 +71,30 @@ curl -fsS -o /dev/null "http://127.0.0.1:$port/v$VERSION/SHA256SUMS" || { log "l
 
 DB="$T3_HOME/userdata/statev2.sqlite"
 ACTIVE="'queued','preparing','starting','running','waiting'"
-# Runs, and the background agents, shells and Monitors that outlive their turn: a restart cuts them too.
-active_runs() { sqlite3 "file:$DB?mode=ro" "select (select count(*) from orchestration_v2_projection_runs where status in ($ACTIVE))
-	+ (select count(*) from orchestration_v2_projection_nodes where kind = 'subagent' and status in ('pending','starting','running','waiting'))
-	+ (select count(*) from orchestration_v2_projection_provider_threads where case when json_valid(payload_json)
-		then json_array_length(payload_json, '\$.pendingBackgroundTasks') > 0 else 0 end)" 2>/dev/null || echo err; }
-idle=0
-while [ "$idle" -lt 2 ]; do
-	n=$(active_runs)
-	if [ "$n" = 0 ]; then idle=$((idle + 1)); else idle=0; fi
-	[ "$idle" -lt 2 ] && { log "active runs and background work: $n, waiting"; sleep 15; }
+agreed=""
+for id in ${AGREED_THREADS:-}; do
+	case "$id" in *[!A-Za-z0-9:%._-]*) log "not a thread id: $id"; exit 1 ;; esac
+	agreed="$agreed${agreed:+,}'$id'"
 done
+# Threads that hold the switch: all but the agreed ones and the subagent threads under them.
+HOLDS="thread_id not in (select thread_id from orchestration_v2_projection_threads where thread_id in ($agreed)
+	or json_extract(payload_json, '\$.lineage.rootThreadId') in ($agreed))"
+# Runs, and the background agents, shells and Monitors that outlive their turn: a restart cuts them too.
+active_runs() { sqlite3 "file:$DB?mode=ro" "select (select count(*) from orchestration_v2_projection_runs where status in ($ACTIVE) and $HOLDS)
+	+ (select count(*) from orchestration_v2_projection_nodes where kind = 'subagent' and status in ('pending','starting','running','waiting') and $HOLDS)
+	+ (select count(*) from orchestration_v2_projection_provider_threads where case when json_valid(payload_json)
+		then json_array_length(payload_json, '\$.pendingBackgroundTasks') > 0 else 0 end and $HOLDS)" 2>/dev/null || echo err; }
+wait_idle() { # seconds between looks
+	local idle=0 n
+	while [ "$idle" -lt 2 ]; do
+		n=$(active_runs)
+		if [ "$n" = 0 ]; then idle=$((idle + 1)); else idle=0; fi
+		[ "$idle" -lt 2 ] && { [ "$n" = 0 ] || log "active runs and background work: $n, waiting"; sleep "$1"; }
+	done
+	return 0
+}
+[ -z "$agreed" ] || log "may run on through the switch: $agreed"
+wait_idle 15
 log "no active runs"
 
 BACKUP="$T3_HOME/backups/$(date +%Y-%m-%d-%H%M)-before-$VERSION"
@@ -115,6 +133,7 @@ fi
 threads_before=$(sqlite3 "file:$DB?mode=ro" "select count(*) from orchestration_v2_projection_threads")
 log "backup in $BACKUP ($(du -sh "$BACKUP" | cut -f1)), threads: $threads_before"
 
+wait_idle 2
 log "switching the service"
 T3CODE_RELEASE_BASE_URL="http://127.0.0.1:$port" "$CLI" service install 2>&1 | tee -a "$LOG"
 [ -x "$TARGET/t3" ] || { log "runtime not installed in $TARGET"; exit 1; }
@@ -135,4 +154,11 @@ for pid in $(pgrep -u "$(id -u)" -f 't3 serve'); do
 done
 log "result: running new version=$ok, threads $threads_before -> $threads_after, telemetry opt-out in env=$telemetry"
 notify-send "Storefront Code" "Server $VERSION: $( [ "$ok" = yes ] && echo actief || echo 'NIET actief, zie log'), threads $threads_before → $threads_after" 2>/dev/null || true
+if [ -n "${NOTIFY_THREAD:-}" ]; then
+	for _ in 1 2 3 4 5 6; do
+		"$TARGET/t3" thread send "$NOTIFY_THREAD" "Automatic message from fork/scripts/install-runtime.sh, not from the user: the switch to $VERSION ended, running new version=$ok, threads $threads_before -> $threads_after. Do the checks after the restart now. Log: $LOG" \
+			>>"$LOG" 2>&1 && break
+		sleep 10
+	done
+fi
 [ "$ok" = yes ]
