@@ -145,7 +145,8 @@ describe("settingInheritanceLayers agent feedback", () => {
     );
     expect(layers.map((layer) => [layer.key, layer.value, layer.effective])).toEqual([
       ["environment", "Off", true],
-      ["built-in", "When I ask", false],
+      // Storefront Code: agent feedback is off by default.
+      ["built-in", "Off", false],
     ]);
   });
 });
