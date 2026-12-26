@@ -20,6 +20,7 @@
 # Optional environment, for a host that is never quiet:
 #   AGREED_THREADS="<thread id> ..."  threads whose work, with their subagents', may be running at the
 #                                     switch, because they agreed to it; T3 continues them afterwards.
+#   HOLD_FILE=<file>                  backs up at once, then does not switch while this file exists.
 #   RESTORE_BACKUP=<T3 home>/backups/<...>  goes back: with the archive of the version that made that
 #                                     backup, puts its database back first, since an older version
 #                                     cannot read a newer one. Does not wait, and everything after the
@@ -52,7 +53,7 @@ trap cleanup EXIT
 
 # The new CLI, unpacked outside T3 home, runs the install.
 tar -xzf "$ARCHIVE" -C "$work"
-CLI="$work/$name/t3"
+CLI=$(echo "$work"/*/t3) # one folder: t3-<version>-linux-x64, since v0.1.18 t3-linux-x64
 reported=$("$CLI" --version 2>&1 | tail -1)
 log "new runtime reports: $reported"
 case "$reported" in *"$VERSION"*) ;; *) log "version mismatch, stopping"; exit 1 ;; esac
@@ -110,8 +111,10 @@ if [ -n "${RESTORE_BACKUP:-}" ]; then
 	FLAGS=(--allow-downgrade)
 else
 	[ -z "$agreed" ] || log "may run on through the switch: $agreed"
-	wait_idle 15
-	log "no active runs"
+	if [ -z "${HOLD_FILE:-}" ]; then
+		wait_idle 15
+		log "no active runs"
+	fi
 
 	BACKUP="$T3_HOME/backups/$(date +%Y-%m-%d-%H%M)-before-$VERSION"
 	mkdir -p "$BACKUP"
@@ -149,6 +152,11 @@ finally:
 	threads_before=$(sqlite3 "file:$DB?mode=ro" "select count(*) from orchestration_v2_projection_threads")
 	log "backup in $BACKUP ($(du -sh "$BACKUP" | cut -f1)), threads: $threads_before"
 
+	if [ -n "${HOLD_FILE:-}" ]; then
+		log "holding the switch while $HOLD_FILE exists"
+		while [ -e "$HOLD_FILE" ]; do sleep 1; done
+		log "hold released"
+	fi
 	wait_idle 2
 fi
 [ -z "${SKIP_SERVICE:-}" ] || exit 0 # a trial of the steps above on another T3 home
