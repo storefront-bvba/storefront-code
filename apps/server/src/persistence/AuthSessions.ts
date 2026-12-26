@@ -20,6 +20,7 @@ import {
   type PersistenceErrorCorrelation,
   PersistenceSqlError,
 } from "./Errors.ts";
+import { applyPairedSessionWindow } from "../storefront/auth/pairedSessions.ts";
 
 export const AuthSessionClientMetadataRecord = Schema.Struct({
   label: Schema.NullOr(Schema.String),
@@ -227,6 +228,7 @@ function toPersistenceSqlOrDecodeError(
 /** @public */
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  yield* applyPairedSessionWindow(sql);
 
   const insertSessionRow = (ignoreExisting: boolean) =>
     SqlSchema.void({

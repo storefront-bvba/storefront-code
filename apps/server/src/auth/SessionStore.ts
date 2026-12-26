@@ -25,6 +25,11 @@ import * as Option from "effect/Option";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as AuthSessions from "../persistence/AuthSessions.ts";
+import {
+  PAIRED_SESSION_SUBJECT,
+  PAIRED_SESSION_WINDOW,
+  rowHoldsPairedDeadline,
+} from "../storefront/auth/pairedSessions.ts";
 import type {
   ServerAuthInternalError,
   ServerAuthInvalidCredentialError,
@@ -740,7 +745,12 @@ const make = Effect.gen(function* () {
       );
       const issuedAt = yield* DateTime.now;
       const expiresAt = DateTime.add(issuedAt, {
-        milliseconds: Duration.toMillis(input?.ttl ?? DEFAULT_SESSION_TTL),
+        milliseconds: Duration.toMillis(
+          input?.ttl ??
+            (input?.subject === PAIRED_SESSION_SUBJECT
+              ? PAIRED_SESSION_WINDOW
+              : DEFAULT_SESSION_TTL),
+        ),
       });
       const sessionExpiresAt = input?.renewalWindow
         ? DateTime.add(issuedAt, { milliseconds: Duration.toMillis(input.renewalWindow) })
@@ -892,7 +902,8 @@ const make = Effect.gen(function* () {
       }
       // A peer link's session renews while it is used and its token is never
       // reissued, so the session row holds its deadline, not the token.
-      const rowHoldsDeadline = claims.plk === 1;
+      const rowHoldsDeadline =
+        claims.plk === 1 || rowHoldsPairedDeadline({ subject: claims.sub, method: claims.method });
 
       const row = yield* authSessions
         .getById({ sessionId: claims.sid })

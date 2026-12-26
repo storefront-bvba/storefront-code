@@ -63,6 +63,12 @@ import {
   PEER_LINK_PAIRING_SUBJECT_PREFIX,
 } from "../persistence/AuthPairingLinks.ts";
 import { requestUrl } from "../requestUrl.ts";
+import {
+  PAIRED_SESSION_RENEWAL_STEP,
+  PAIRED_SESSION_WINDOW,
+  pairedSessionExpiry,
+  rowHoldsPairedDeadline,
+} from "../storefront/auth/pairedSessions.ts";
 
 const DEFAULT_SESSION_SUBJECT = "cli-issued-session";
 export const INTERNAL_ADMINISTRATIVE_BOOTSTRAP_SUBJECT = "administrative-bootstrap";
@@ -99,7 +105,7 @@ const PEER_LINK_RENEWAL_STEP = Duration.days(1);
 // A device pairing with its DPoP key renews the session itself, so the token can be short and
 // the device stays signed in while used. One idle for the whole window pairs again.
 const RENEWABLE_ACCESS_TOKEN_TTL = Duration.hours(1);
-const RENEWABLE_SESSION_WINDOW = Duration.days(30);
+const RENEWABLE_SESSION_WINDOW = PAIRED_SESSION_WINDOW;
 const PAIRING_LINK_SUBJECT = "one-time-token";
 
 export interface McpClientSession {
@@ -913,6 +919,31 @@ export const make = Effect.gen(function* () {
       })),
     );
 
+  /** Each use moves a paired browser's or device's expiry out again. */
+  const slidePairedSession = Effect.fnUntraced(function* (session: AuthenticatedSession) {
+    if (session.expiresAt === undefined || !rowHoldsPairedDeadline(session)) return session;
+    const renewed = pairedSessionExpiry(yield* DateTime.now);
+    if (
+      DateTime.distance(session.expiresAt, renewed).pipe(
+        Duration.isLessThan(PAIRED_SESSION_RENEWAL_STEP),
+      )
+    ) {
+      return session;
+    }
+    return yield* sessions.extend(session.sessionId, renewed, PAIRED_SESSION_RENEWAL_STEP).pipe(
+      Effect.map((current) =>
+        Option.isSome(current) ? { ...session, expiresAt: current.value } : session,
+      ),
+      // The session is still valid, so a failed write must not refuse the request.
+      Effect.catch((error) =>
+        Effect.logWarning("Could not extend a paired session.").pipe(
+          Effect.annotateLogs({ reason: error.message }),
+          Effect.as(session),
+        ),
+      ),
+    );
+  });
+
   const resolveRequestCredential = (request: HttpServerRequest.HttpServerRequest) => {
     const selectedCredential = selectRequestCredential(
       request,
@@ -983,7 +1014,7 @@ export const make = Effect.gen(function* () {
             }),
           );
         }
-        return Effect.succeed(session);
+        return slidePairedSession(session);
       }),
     );
   };
