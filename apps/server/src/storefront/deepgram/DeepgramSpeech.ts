@@ -5,6 +5,7 @@
 import type {
   EnvironmentSpeechModel,
   EnvironmentSpeechStatus,
+  SpeechAudioEncoding,
   SpeechTranscriptionOptions,
 } from "@t3tools/contracts/speech";
 import * as Effect from "effect/Effect";
@@ -52,9 +53,9 @@ const make = Effect.gen(function* () {
     endpoint: settings.baseUrl,
   });
 
-  const decodePcm = (pcm: Uint8Array) =>
+  const decodePcm = (pcm: Uint8Array, encoding?: SpeechAudioEncoding) =>
     Effect.try({
-      try: () => SpeechService.decodeSpeechPcm(pcm),
+      try: () => SpeechService.decodeSpeechPcm(pcm, encoding),
       catch: (cause) =>
         isInvalidAudio(cause)
           ? cause
@@ -109,10 +110,12 @@ const make = Effect.gen(function* () {
     );
 
   const transcribe = Effect.fn("DeepgramSpeech.transcribe")(function* (
-    pcmBytes: Uint8Array,
+    audio: Uint8Array,
     options: SpeechTranscriptionOptions,
+    encoding: SpeechAudioEncoding | "m4a" = "float32",
   ) {
-    const samples = yield* decodePcm(pcmBytes);
+    if (encoding === "m4a") return yield* client.value.transcribe(audio, "audio/mp4", options);
+    const samples = yield* decodePcm(audio, encoding);
     return yield* client.value.transcribe(wav16(samples), "audio/wav", options);
   });
 

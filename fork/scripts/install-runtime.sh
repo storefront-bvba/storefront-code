@@ -160,10 +160,13 @@ T3CODE_RELEASE_BASE_URL="http://127.0.0.1:$port" "$CLI" service install "${FLAGS
 
 ok=no
 status=""
-for i in $(seq 1 40); do
+# The launcher gives migrations 30 minutes, then rolls back; a server that answers as the old version
+# after the first minutes is that rollback.
+for i in $(seq 1 420); do
 	sleep 5
 	status=$("$TARGET/t3" service status 2>&1 || true)
 	if echo "$status" | grep -q "t3@$VERSION" && curl -fsS -o /dev/null http://127.0.0.1:3773/; then ok=yes; break; fi
+	[ "$i" -lt 40 ] || ! curl -fsS -m 5 -o /dev/null http://127.0.0.1:3773/ || break
 done
 echo "$status" | tee -a "$LOG"
 threads_after=$(sqlite3 "file:$DB?mode=ro" "select count(*) from orchestration_v2_projection_threads" 2>/dev/null || echo "?")

@@ -20,7 +20,8 @@ patch, a PR, a sync, a decision, a finding.
   6. `fork:` build and install scripts in `fork/scripts/` (iOS TestFlight, build keychain, App Store
      Connect API, Linux runtime in an Ubuntu container, runtime install with backup). Since 2026-12-26 the
      install can go past threads that agreed (`AGREED_THREADS`, for a host that is never quiet), looks for
-     quiet again after the backup, and reports to a thread (`NOTIFY_THREAD`).
+     quiet again after the backup, reports to a thread (`NOTIFY_THREAD`), and goes back to a backup with
+     the archive that made it (`RESTORE_BACKUP`; its restart of the service is not tried yet).
   7. F5, host-sent push (6 commits, 2026-11-26): new files in `apps/server/src/storefront/push/`
      and `apps/mobile/src/storefront/push/`, `packages/contracts/src/storefrontPush.ts`,
      `fork/scripts/check-push-port.mjs` and `fork/scripts/apns-check.mjs`; edits of 2-7 lines in
@@ -234,6 +235,11 @@ patch, a PR, a sync, a decision, a finding.
       `EnvironmentAuth.ts`, `auth/http.ts` (a page load sends the cookie again) and
       `persistence/AuthSessions.ts` (each start applies the window to older sessions, from their last
       use). Agent, CLI, T3 Connect and peer sessions keep upstream's lifetimes.
+  62. `fix(server)`, `fix(mobile)`: a failed dictation can be retried on a Deepgram host (2026-12-26, found in
+      the v0.1.18 review). `DeepgramSpeech.transcribe` read every upload as Float32, so 16-bit PCM (web
+      and phone) and M4A uploads came out as noise or `invalid_audio`; it now follows the upload's
+      encoding. The phone keeps its finished Ogg recording for upstream's new Retry
+      (`apps/mobile/src/storefront/voice/liveVoice.ts`). F2.
 - **Run the guards** after every rebase: `node fork/scripts/check-telemetry.mjs` and
   `node fork/scripts/check-push-port.mjs` (upstream changed relay code that F5 copied). The Linux build runs
   it on the source, runs `fork/scripts/check-build.sh`, and checks its own archive with

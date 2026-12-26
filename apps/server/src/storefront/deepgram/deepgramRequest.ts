@@ -53,10 +53,7 @@ export function deepgramKeyterms(
   const seen = new Set<string>();
   const terms: string[] = [];
   let characters = 0;
-  for (const term of speechRecognitionWords(
-    options.speechHints,
-    dictionary.terms,
-  )) {
+  for (const term of speechRecognitionWords(options.speechHints, dictionary.terms)) {
     const value = term.replace(/\s+/g, " ").trim();
     const key = value.toLocaleLowerCase();
     if (!value || seen.has(key)) continue;

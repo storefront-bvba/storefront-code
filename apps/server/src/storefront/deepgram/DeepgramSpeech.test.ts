@@ -236,6 +236,27 @@ it.live("reports Deepgram as the environment's only active model", () =>
   }).pipe(Effect.scoped, Effect.provide(testServices)),
 );
 
+it.live("reads a 16-bit upload as 16-bit audio and passes an M4A recording on as it is", () =>
+  Effect.gen(function* () {
+    const seen: Seen = { audio: [] };
+    const speech = yield* deepgramSpeech({}, seen);
+    // Three samples: six bytes, which is no valid Float32 upload at all.
+    const samples = new Uint8Array(new Int16Array([0, 16_384, -16_384]).buffer);
+    yield* speech.transcribe(samples, options, "pcm16");
+    expect(seen.contentType).toBe("audio/wav");
+    const sent = new DataView(seen.body!.buffer, seen.body!.byteOffset + 44);
+    const heard = [0, 2, 4].map((at) => sent.getInt16(at, true));
+    expect(heard[0]).toBe(0);
+    expect(Math.abs(heard[1]! - 16_384)).toBeLessThanOrEqual(1);
+    expect(Math.abs(heard[2]! + 16_384)).toBeLessThanOrEqual(1);
+
+    const m4a = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 1, 2, 3]);
+    yield* speech.transcribe(m4a, options, "m4a");
+    expect(seen.contentType).toBe("audio/mp4");
+    expect([...seen.body!]).toEqual([...m4a]);
+  }).pipe(Effect.scoped, Effect.provide(testServices)),
+);
+
 it.effect("leaves local transcription untouched without a key file", () =>
   Effect.gen(function* () {
     const services = yield* Layer.build(

@@ -113,6 +113,43 @@ it("uploads the whole recording as Ogg Opus when the stream failed", async () =>
   expect(isOgg(uploaded[0]!)).toBe(true);
 });
 
+it("uploads the same Ogg recording again when a failed dictation is retried", async () => {
+  liveOgg.useEncoder(fakeEncoder);
+  const uploaded: Uint8Array[] = [];
+  const stream = fakeStream(async () => {
+    throw new Error("socket closed");
+  });
+  const failing: VoiceTranscriber = {
+    prepare: async () => ({
+      locale: "auto",
+      transcribe: async () => {
+        throw new Error("offline");
+      },
+    }),
+  };
+  const transcriber = withLiveStream(failing, {
+    canSend: () => true,
+    status: streaming,
+    streamUrl: async () => "wss://host/ws/voice",
+    opusStreamUrl: async () => "wss://host/ws/storefront-voice",
+    formats: opusHost,
+    uploadOgg: async (ogg) => {
+      uploaded.push(ogg);
+      if (uploaded.length === 1) throw new Error("offline");
+      return "uploaded Ogg";
+    },
+    openStream: stream.open as never,
+  });
+  const prepared = await transcriber.prepare({ signal: new AbortController().signal });
+  speak(16_000);
+  const attempt = () =>
+    prepared.transcribe("file://r.wav", { signal: new AbortController().signal });
+  await expect(attempt()).rejects.toThrow("offline");
+  expect(await attempt()).toBe("uploaded Ogg");
+  expect(uploaded[1]).toEqual(uploaded[0]);
+  expect(stream.order.filter((step) => step === "finish")).toHaveLength(1);
+});
+
 it("keeps PCM for a host without our formats, or a phone without the encoder", async () => {
   liveOgg.useEncoder(fakeEncoder);
   const stream = fakeStream(async () => "pcm text");

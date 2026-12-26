@@ -80,7 +80,7 @@ const INVARIANTS = [
   {
     file: "packages/shared/src/favicon.ts",
     mustContain: ["// Storefront Code: no favicon service"],
-    mustNotContain: ["google.com/s2/favicons"],
+    mustNotContain: ["google.com/s2/favicons", "gstatic.com"],
     why: "link favicons must not tell Google (or the linked site) which domains a thread shows",
   },
 ];
@@ -92,7 +92,7 @@ const ARTIFACT_FORBIDDEN = {
   "axiom-host": /\baxiom\.co\b/,
   "expo-updates-host": /\bu\.expo\.dev\b/,
   "upstream-releases": /pingdotgg\/t3code\/releases/,
-  "google-favicons": /google\.com\/s2\/favicons/,
+  "google-favicons": /google\.com\/s2\/favicons|gstatic\.com\/faviconV2/,
 };
 const ARTIFACT_REQUIRED = { "own-update-source": /storefront-bvba\/storefront-code/ };
 

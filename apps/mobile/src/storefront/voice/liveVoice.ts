@@ -189,6 +189,9 @@ export function withLiveStream(
       options.signal.addEventListener("abort", stop, { once: true });
       const live = connect(options.signal).catch(() => null);
       void live.then((connected) => connected ?? livePcm.end());
+      let attempted = false;
+      // Kept past the first attempt: a retry finds the stream and the encoder gone.
+      let recording: Uint8Array | null = null;
       return {
         get locale() {
           return prepared.locale;
@@ -197,25 +200,29 @@ export function withLiveStream(
         async transcribe(uri, transcription) {
           const connected = await live;
           try {
-            try {
-              if (connected && livePcm.heard() > 0 && (connected.opus || !livePcm.overflowed())) {
-                // The last Ogg page goes out before the stream is told to finish.
-                if (connected.opus) liveOgg.finish();
-                return await connected.stream.finish();
-              }
-              connected?.stream.cancel();
-            } catch (error) {
-              throwIfVoiceTranscriptionAborted(transcription.signal);
-              if (!dependencies.canSend()) throw error;
-            }
-            // A host that slept or dropped the stream gets the whole recording as Ogg Opus.
-            const formats =
-              connected?.formats ??
-              (liveOgg.available() ? await formatsOf(transcription.signal) : null);
-            const ogg = formats?.upload.includes("ogg-opus") ? liveOgg.finish() : null;
-            if (ogg && dependencies.uploadOgg && livePcm.heard() > 0) {
+            if (!attempted) {
+              attempted = true;
               try {
-                return await dependencies.uploadOgg(ogg, transcription.signal);
+                if (connected && livePcm.heard() > 0 && (connected.opus || !livePcm.overflowed())) {
+                  // The last Ogg page goes out before the stream is told to finish.
+                  if (connected.opus) liveOgg.finish();
+                  return await connected.stream.finish();
+                }
+                connected?.stream.cancel();
+              } catch (error) {
+                throwIfVoiceTranscriptionAborted(transcription.signal);
+                if (!dependencies.canSend()) throw error;
+              }
+              // A host that slept or dropped the stream gets the whole recording as Ogg Opus.
+              const formats =
+                connected?.formats ??
+                (liveOgg.available() ? await formatsOf(transcription.signal) : null);
+              if (formats?.upload.includes("ogg-opus") && livePcm.heard() > 0)
+                recording = liveOgg.finish();
+            }
+            if (recording && dependencies.uploadOgg) {
+              try {
+                return await dependencies.uploadOgg(recording, transcription.signal);
               } catch (error) {
                 throwIfVoiceTranscriptionAborted(transcription.signal);
                 if (!dependencies.canSend()) throw error;
