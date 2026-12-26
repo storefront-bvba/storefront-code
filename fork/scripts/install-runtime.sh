@@ -20,6 +20,10 @@
 # Optional environment, for a host that is never quiet:
 #   AGREED_THREADS="<thread id> ..."  threads whose work, with their subagents', may be running at the
 #                                     switch, because they agreed to it; T3 continues them afterwards.
+#   RESTORE_BACKUP=<T3 home>/backups/<...>  goes back: with the archive of the version that made that
+#                                     backup, puts its database back first, since an older version
+#                                     cannot read a newer one. Does not wait, and everything after the
+#                                     backup leaves T3; the current database is set aside, not deleted.
 #   NOTIFY_THREAD=<thread id>         thread that gets the result as a message, so its agent can check.
 # The previous runtime stays installed for rollback. This session may run inside the service:
 # start it detached (systemd-run) when an agent runs it. Log: <T3 home>/backups/install-runtime.log
@@ -93,19 +97,31 @@ wait_idle() { # seconds between looks
 	done
 	return 0
 }
-[ -z "$agreed" ] || log "may run on through the switch: $agreed"
-wait_idle 15
-log "no active runs"
+FLAGS=()
+if [ -n "${RESTORE_BACKUP:-}" ]; then
+	RESTORE_BACKUP=$(realpath "$RESTORE_BACKUP")
+	threads_before=$(sqlite3 "file:$RESTORE_BACKUP/statev2.sqlite?mode=ro" "select count(*) from orchestration_v2_projection_threads")
+	ASIDE="$T3_HOME/backups/$(date +%Y-%m-%d-%H%M)-set-aside-for-$VERSION"
+	log "going back to $RESTORE_BACKUP ($threads_before threads); the current database goes to $ASIDE"
+	mkdir -m 700 "$ASIDE"
+	[ -n "${SKIP_SERVICE:-}" ] || systemctl --user stop t3code.service
+	mv "$DB"* "$ASIDE/"
+	cp --reflink=auto "$RESTORE_BACKUP/statev2.sqlite" "$DB"
+	FLAGS=(--allow-downgrade)
+else
+	[ -z "$agreed" ] || log "may run on through the switch: $agreed"
+	wait_idle 15
+	log "no active runs"
 
-BACKUP="$T3_HOME/backups/$(date +%Y-%m-%d-%H%M)-before-$VERSION"
-mkdir -p "$BACKUP"
-chmod 700 "$BACKUP"
-for db in "$T3_HOME"/userdata/*.sqlite; do
-	# server-owner.sqlite only marks which process owns the data; the server holds it exclusively.
-	[ "$(basename "$db")" = server-owner.sqlite ] && continue
-	# sqlite3's `.backup` copies 100 pages per step and restarts from page 1 on any live WAL write,
-	# looping forever on multi-GB DBs; pages=-1 holds one WAL read snapshot and finishes in one pass.
-	python3 -I -c '
+	BACKUP="$T3_HOME/backups/$(date +%Y-%m-%d-%H%M)-before-$VERSION"
+	mkdir -p "$BACKUP"
+	chmod 700 "$BACKUP"
+	for db in "$T3_HOME"/userdata/*.sqlite; do
+		# server-owner.sqlite only marks which process owns the data; the server holds it exclusively.
+		[ "$(basename "$db")" = server-owner.sqlite ] && continue
+		# sqlite3's `.backup` copies 100 pages per step and restarts from page 1 on any live WAL write,
+		# looping forever on multi-GB DBs; pages=-1 holds one WAL read snapshot and finishes in one pass.
+		python3 -I -c '
 import sqlite3, sys
 src = sqlite3.connect(sys.argv[1], timeout=30.0)
 dst = sqlite3.connect(sys.argv[2])
@@ -115,27 +131,30 @@ finally:
     dst.close()
     src.close()
 ' "$db" "$BACKUP/$(basename "$db")"
-done
-sqlite3 "$BACKUP/statev2.sqlite" "pragma quick_check" | grep -qx ok || { log "backup check failed"; exit 1; }
-for f in settings.json keybindings.json environment-id anonymous-id server-runtime.json; do
-	[ -e "$T3_HOME/userdata/$f" ] && cp -p "$T3_HOME/userdata/$f" "$BACKUP/"
-done
-cp -p "$T3_HOME/service.env" "$BACKUP/"
-# Short-lived DPoP proofs and Connect mint and health files are left out; reflinks keep it cheap.
-if [ -d "$T3_HOME/userdata/secrets" ]; then
-	mkdir -m 700 "$BACKUP/secrets"
-	find "$T3_HOME/userdata/secrets" -mindepth 1 -maxdepth 1 ! -name 'dpop-proof-*' ! -name 'cloud-mint-*' \
-		! -name 'cloud-health-*' -exec cp -a --reflink=auto -t "$BACKUP/secrets" {} +
-	key=server-signing-key.bin
-	[ ! -e "$T3_HOME/userdata/secrets/$key" ] || [ -e "$BACKUP/secrets/$key" ] || { log "backup lacks $key"; exit 1; }
-fi
-[ -d "$T3_HOME/userdata/attachments" ] && cp -a --reflink=auto "$T3_HOME/userdata/attachments" "$BACKUP/"
-threads_before=$(sqlite3 "file:$DB?mode=ro" "select count(*) from orchestration_v2_projection_threads")
-log "backup in $BACKUP ($(du -sh "$BACKUP" | cut -f1)), threads: $threads_before"
+	done
+	sqlite3 "$BACKUP/statev2.sqlite" "pragma quick_check" | grep -qx ok || { log "backup check failed"; exit 1; }
+	for f in settings.json keybindings.json environment-id anonymous-id server-runtime.json; do
+		[ -e "$T3_HOME/userdata/$f" ] && cp -p "$T3_HOME/userdata/$f" "$BACKUP/"
+	done
+	cp -p "$T3_HOME/service.env" "$BACKUP/"
+	# Short-lived DPoP proofs and Connect mint and health files are left out; reflinks keep it cheap.
+	if [ -d "$T3_HOME/userdata/secrets" ]; then
+		mkdir -m 700 "$BACKUP/secrets"
+		find "$T3_HOME/userdata/secrets" -mindepth 1 -maxdepth 1 ! -name 'dpop-proof-*' ! -name 'cloud-mint-*' \
+			! -name 'cloud-health-*' -exec cp -a --reflink=auto -t "$BACKUP/secrets" {} +
+		key=server-signing-key.bin
+		[ ! -e "$T3_HOME/userdata/secrets/$key" ] || [ -e "$BACKUP/secrets/$key" ] || { log "backup lacks $key"; exit 1; }
+	fi
+	[ -d "$T3_HOME/userdata/attachments" ] && cp -a --reflink=auto "$T3_HOME/userdata/attachments" "$BACKUP/"
+	threads_before=$(sqlite3 "file:$DB?mode=ro" "select count(*) from orchestration_v2_projection_threads")
+	log "backup in $BACKUP ($(du -sh "$BACKUP" | cut -f1)), threads: $threads_before"
 
-wait_idle 2
+	wait_idle 2
+fi
+[ -z "${SKIP_SERVICE:-}" ] || exit 0 # a trial of the steps above on another T3 home
+
 log "switching the service"
-T3CODE_RELEASE_BASE_URL="http://127.0.0.1:$port" "$CLI" service install 2>&1 | tee -a "$LOG"
+T3CODE_RELEASE_BASE_URL="http://127.0.0.1:$port" "$CLI" service install "${FLAGS[@]}" 2>&1 | tee -a "$LOG"
 [ -x "$TARGET/t3" ] || { log "runtime not installed in $TARGET"; exit 1; }
 "$TARGET/t3" install 2>&1 | tee -a "$LOG" || true
 
