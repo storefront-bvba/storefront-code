@@ -66,7 +66,7 @@ git diff --name-only "$BASE" storefront -- . ':!fork/**' | sort >"$OUT/ours.txt"
 git diff --name-only "$BASE" "$NEW" | sort >"$OUT/theirs.txt"
 comm -12 "$OUT/ours.txt" "$OUT/theirs.txt" | while read -r f; do
 	echo "$f"
-	git log --format='    %h %s' "$BASE..$NEW" -- "$f" | head -5
+	git log -5 --format='    %h %s' "$BASE..$NEW" -- "$f"
 done
 
 section "Dry-run merge of $NEW into storefront: conflicts"
@@ -74,7 +74,7 @@ CONFLICTS=$(git merge-tree --write-tree --name-only --no-messages storefront "$N
 if [ -z "$CONFLICTS" ]; then echo "(none)"; else
 	for f in $CONFLICTS; do
 		echo "$f"
-		git log --format='    %h %s' "$BASE..$NEW" -- "$f" | head -5
+		git log -5 --format='    %h %s' "$BASE..$NEW" -- "$f"
 	done
 fi
 
