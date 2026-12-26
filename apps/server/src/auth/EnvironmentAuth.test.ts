@@ -300,7 +300,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const { sessionId } = yield* sessions.verify(paired.access_token);
         const pairedAt = (yield* DateTime.now).epochMilliseconds;
         // Listed for the whole renewal window, so an idle device can still be revoked.
-        expect(yield* sessionExpiry(sessionId)).toBe(pairedAt + 30 * 24 * 60 * 60 * 1000);
+        expect(yield* sessionExpiry(sessionId)).toBe(pairedAt + 365 * 24 * 60 * 60 * 1000);
 
         yield* TestClock.adjust("20 days");
         const replay = new EnvironmentAuth.ServerAuthInvalidCredentialError({
@@ -310,7 +310,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           .renewAccessToken(paired.access_token, key.thumbprint, Effect.fail(replay))
           .pipe(Effect.flip);
         expect(rejected).toBe(replay);
-        expect(yield* sessionExpiry(sessionId)).toBe(pairedAt + 30 * 24 * 60 * 60 * 1000);
+        expect(yield* sessionExpiry(sessionId)).toBe(pairedAt + 365 * 24 * 60 * 60 * 1000);
 
         const renewed = yield* serverAuth.renewAccessToken(
           paired.access_token,
@@ -320,7 +320,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         expect(renewed.scope).toBe("orchestration:read");
         const verified = yield* sessions.verify(renewed.access_token);
         expect(verified.sessionId).toBe(sessionId);
-        expect(yield* sessionExpiry(sessionId)).toBe(pairedAt + 50 * 24 * 60 * 60 * 1000);
+        expect(yield* sessionExpiry(sessionId)).toBe(pairedAt + 385 * 24 * 60 * 60 * 1000);
 
         const refused = (token: string, thumbprint: string) =>
           serverAuth
@@ -333,7 +333,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const wrongKey = yield* refused(renewed.access_token, other.thumbprint);
         expect(wrongKey._tag).toBe("ServerAuthInvalidCredentialError");
         expect(wrongKey).not.toHaveProperty("credentialFailureReason");
-        // Bearer and T3 Connect sessions keep their fixed lifetimes, so unlinking still cuts off.
+        // Bearer and T3 Connect tokens cannot be traded, so unlinking still cuts off.
         const bearer = yield* pair();
         const nonRenewableBearer = yield* refused(bearer.access_token, key.thumbprint);
         expect(nonRenewableBearer._tag).toBe("ServerAuthInvalidCredentialError");
@@ -361,7 +361,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
 
         // Idle past the window, the device pairs again.
         const idle = yield* pair(key.thumbprint);
-        yield* TestClock.adjust("31 days");
+        yield* TestClock.adjust("366 days");
         expect(yield* refused(idle.access_token, key.thumbprint)).toMatchObject({
           _tag: "ServerAuthInvalidCredentialError",
           credentialFailureReason: "session_expired",

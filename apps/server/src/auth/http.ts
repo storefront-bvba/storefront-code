@@ -311,7 +311,8 @@ export const layer = HttpApiBuilder.group(
               sessions.legacyCookieName,
             );
             if (
-              credential?.source === "legacy-cookie" &&
+              // Every page load sends the cookie again, so it lives as long as the renewed session.
+              (credential?.source === "cookie" || credential?.source === "legacy-cookie") &&
               result.authenticated &&
               result.sessionMethod === "browser-session-cookie" &&
               result.expiresAt
