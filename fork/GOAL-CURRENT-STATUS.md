@@ -243,7 +243,7 @@ patch, a PR, a sync, a decision, a finding.
   63. `fix(mobile):` dictation on the iPhone starts without waiting (2026-12-28), all in the iOS part of
       `patches/expo-audio@58.0.12.patch`: `AudioStream.start` keeps the audio session the app just
       opened, AirPods record at full quality, and music from a speaker pauses. See "Slow start of a
-      dictation" under F2. F2.
+      dictation" under F2. TestFlight `202612281540`. F2.
   64. `fix(server):` voice cleanup works again, now with Sonnet 5.6 (2026-12-28). Since the v0.1.18
       rebase every cleanup failed (18 of 18; 25 of 25 worked before) and the raw transcript went in:
       upstream moved "reply in JSON" out of the shared cleanup prompt, and `HubCleanup.ts` did not
