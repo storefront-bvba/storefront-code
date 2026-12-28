@@ -243,7 +243,8 @@ patch, a PR, a sync, a decision, a finding.
   63. `fix(mobile):` dictation on the iPhone starts without waiting (2026-12-28): `AudioStream.start` in
       `patches/expo-audio@58.0.12.patch` keeps the audio session the app just opened, and the live
       recorder asks for no Bluetooth microphone (`recordsLiveVoice` in `liveVoiceRecorder.ts`, a few
-      lines in `VoiceInputProvider.tsx`). See "Slow start of a dictation" under F2. F2.
+      lines in `VoiceInputProvider.tsx`). See "Slow start of a dictation" under F2. TestFlight
+      `202612281515`. F2.
 - **Run the guards** after every rebase: `node fork/scripts/check-telemetry.mjs` and
   `node fork/scripts/check-push-port.mjs` (upstream changed relay code that F5 copied). The Linux build runs
   it on the source, runs `fork/scripts/check-build.sh`, and checks its own archive with
@@ -668,7 +669,9 @@ leaves the host.
   `.record` without mixing and activated it again; upstream measured about 800 ms for one such
   activation (`#55774`). The split per step was not measured on the phone. Now the session is
   opened once. The capture also restarts when a headset connects or leaves, and other apps' music
-  plays on while dictating. Open: the same measurement with the new build. Script and
+  plays on while dictating. Built as TestFlight `202612281515`, compiled and unit-tested but not yet
+  tried with a real microphone (the simulator on the MacBook gets none). Open: dictate with that
+  build and measure again. Script and
   baseline: `~/.local/share/storefront-code/evidence/F2-start/` (run `voice_spans.py`, then
   `voice_calc.py`, on the same day: the traces rotate within hours).
 - **iOS dictation to compare** (patch 49, 2026-11-30; **dropped 2026-12-01**): tried `DictationTranscriber`
