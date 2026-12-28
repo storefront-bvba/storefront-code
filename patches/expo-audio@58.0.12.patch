@@ -401,7 +401,7 @@ index 0d63c9b949cfae7a101902fc3bb70fcf46094f68..a312b8fcdaf728220db3d6c04d92fd78
       * Replaces the current audio source with a new one.
       */
 diff --git a/ios/AudioModule.swift b/ios/AudioModule.swift
-index 6d26c72148005a36361168310dca6ebdeead8d85..040092bd069216bd7e55d923962e2c312111c71f 100644
+index 6d26c72148005a36361168310dca6ebdeead8d85..b26c1e5fad8b905336bf23193b57e2ede3c4a795 100644
 --- a/ios/AudioModule.swift
 +++ b/ios/AudioModule.swift
 @@ -6,6 +6,7 @@ public class AudioModule: Module {
@@ -457,7 +457,24 @@ index 6d26c72148005a36361168310dca6ebdeead8d85..040092bd069216bd7e55d923962e2c31
            deactivateSessionOnFailure: deactivateSessionOnFailure
          )
          recordSessionActive(true)
-@@ -895,11 +907,15 @@ public class AudioModule: Module {
+@@ -578,10 +590,13 @@ public class AudioModule: Module {
+ 
+       AsyncFunction("start") { (stream: AudioStream) in
+         try checkPermissions()
+-        let deactivateSessionOnFailure = sessionQueue.sync {
+-          !sessionIsActive && audioSessionActivityKeepers.isEmpty
++        let (reusesActiveSession, deactivateSessionOnFailure) = sessionQueue.sync {
++          (hasAudioSessionOwner && sessionIsActive, !sessionIsActive && audioSessionActivityKeepers.isEmpty)
+         }
+-        try stream.start(deactivateSessionOnFailure: deactivateSessionOnFailure)
++        try stream.start(
++          reusesActiveSession: reusesActiveSession,
++          deactivateSessionOnFailure: deactivateSessionOnFailure
++        )
+         self.recordSessionActive(true)
+       }
+ 
+@@ -895,11 +910,15 @@ public class AudioModule: Module {
          if !mode.shouldRouteThroughEarpiece {
            categoryOptions.insert(.defaultToSpeaker)
          }
@@ -475,7 +492,17 @@ index 6d26c72148005a36361168310dca6ebdeead8d85..040092bd069216bd7e55d923962e2c31
        }
  #endif
  
-@@ -960,6 +976,7 @@ public class AudioModule: Module {
+@@ -909,7 +928,8 @@ public class AudioModule: Module {
+     if sessionOptions.isEmpty {
+       try session.setCategory(category, mode: .default)
+     } else {
+-      try session.setCategory(category, options: sessionOptions)
++      // Without a mode, the one an earlier video or stream set stays.
++      try session.setCategory(category, mode: .default, options: sessionOptions)
+     }
+   }
+ 
+@@ -960,6 +980,7 @@ public class AudioModule: Module {
      sessionQueue.asyncAfter(deadline: .now() + .milliseconds(100)) { [weak self] in
        guard let self,
          self.sessionIsActive,
@@ -544,6 +571,160 @@ index 7b8b42175d2dceb0be8d178d91b69465c5a84c09..9caf2e2ea969943f4f40f675967e6ec1
    @Field var allowsBackgroundRecording: Bool = false
  }
  
+diff --git a/ios/AudioStream.swift b/ios/AudioStream.swift
+index b6face9c553d68412cb0cdf37eb3788ba0aaad6d..e0acfc876766fc27f731c2b81abedb7afc6dd873 100644
+--- a/ios/AudioStream.swift
++++ b/ios/AudioStream.swift
+@@ -13,6 +13,9 @@ class AudioStream: SharedObject {
+ 
+   private var audioEngine: AVAudioEngine?
+   private var converter: AVAudioConverter?
++  private var configurationObserver: NSObjectProtocol?
++  // stop() comes from JS while a route change restarts the capture on another queue.
++  private let captureLock = NSRecursiveLock()
+ 
+   private(set) var sampleRate: Double = 0
+   private(set) var channels: Int = 0
+@@ -30,7 +33,9 @@ class AudioStream: SharedObject {
+     super.init()
+   }
+ 
+-  func start(deactivateSessionOnFailure: Bool = true) throws {
++  func start(reusesActiveSession: Bool = false, deactivateSessionOnFailure: Bool = true) throws {
++    captureLock.lock()
++    defer { captureLock.unlock() }
+     guard !isStreaming else { return }
+ 
+     let session = AVAudioSession.sharedInstance()
+@@ -39,13 +44,46 @@ class AudioStream: SharedObject {
+         try? session.setActive(false)
+       }
+     }
+-    try session.setCategory(.record, mode: .measurement)
+-    try session.setPreferredSampleRate(requestedSampleRate)
+-    try session.setActive(true)
++    // Changing the category and activating again, now without mixing, takes seconds on a device.
++    // The converter below handles whatever rate the owner's session runs at.
++    if !reusesActiveSession || session.category != .playAndRecord {
++      try session.setCategory(.record, mode: .measurement)
++      try session.setPreferredSampleRate(requestedSampleRate)
++      try session.setActive(true)
++    }
+ 
++    try startCapture()
++    isStreaming = true
++    emitStatus()
++  }
++
++  // AVAudioEngine raises Objective-C exceptions when the route changes underneath it.
++  private func startCapture() throws {
++    var failure: Error?
++    do {
++      try EXUtilities.catchException {
++        do {
++          try self.openCapture()
++        } catch {
++          failure = error
++        }
++      }
++    } catch {
++      failure = error
++    }
++    if let failure {
++      endCapture()
++      throw failure
++    }
++  }
++
++  private func openCapture() throws {
+     let engine = AVAudioEngine()
+     let inputNode = engine.inputNode
+     let hardwareFormat = inputNode.outputFormat(forBus: 0)
++    guard hardwareFormat.sampleRate > 0, hardwareFormat.channelCount > 0 else {
++      throw AudioStreamException("No microphone is ready. Try again.")
++    }
+ 
+     let targetSampleRate = requestedSampleRate
+     let targetChannels = AVAudioChannelCount(requestedChannels)
+@@ -69,7 +107,7 @@ class AudioStream: SharedObject {
+     sampleRate = targetSampleRate
+     channels = Int(targetChannels)
+ 
+-    let bufferSize = AVAudioFrameCount(targetSampleRate * 0.1)
++    let bufferSize = AVAudioFrameCount(hardwareFormat.sampleRate * 0.1)
+ 
+     inputNode.installTap(onBus: 0, bufferSize: bufferSize, format: hardwareFormat) {
+       [weak self] (buffer, when) in
+@@ -87,9 +125,52 @@ class AudioStream: SharedObject {
+     }
+ 
+     self.audioEngine = engine
++    let engineId = ObjectIdentifier(engine)
++    configurationObserver = NotificationCenter.default.addObserver(
++      forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
++    ) { [weak self] _ in
++      // The engine must not be released from inside its own notification.
++      DispatchQueue.global(qos: .userInitiated).async {
++        self?.replaceCapture(of: engineId)
++      }
++    }
+     try startEngine(engine)
+-    isStreaming = true
+-    emitStatus()
++  }
++
++  // A headset that connects or leaves stops the engine; carry on with the new route.
++  private func replaceCapture(of engineId: ObjectIdentifier) {
++    captureLock.lock()
++    defer { captureLock.unlock() }
++    guard isStreaming, audioEngine.map(ObjectIdentifier.init) == engineId, audioEngine?.isRunning == false else {
++      return
++    }
++    endCapture()
++    resumeCapture(attempts: 6)
++  }
++
++  // Out of attempts, the stream stays open, so a stop still returns what was recorded.
++  private func resumeCapture(attempts: Int) {
++    captureLock.lock()
++    defer { captureLock.unlock() }
++    guard attempts > 0, isStreaming, audioEngine == nil else { return }
++    do {
++      try startCapture()
++    } catch {
++      DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.3) { [weak self] in
++        self?.resumeCapture(attempts: attempts - 1)
++      }
++    }
++  }
++
++  private func endCapture() {
++    if let configurationObserver {
++      NotificationCenter.default.removeObserver(configurationObserver)
++    }
++    configurationObserver = nil
++    audioEngine?.inputNode.removeTap(onBus: 0)
++    audioEngine?.stop()
++    audioEngine = nil
++    converter = nil
+   }
+ 
+   // Starting the engine happens after the tap is installed. If it fails, undo the setup here: a later
+@@ -107,11 +188,10 @@ class AudioStream: SharedObject {
+   }
+ 
+   func stop() {
++    captureLock.lock()
++    defer { captureLock.unlock() }
+     guard isStreaming else { return }
+-    audioEngine?.inputNode.removeTap(onBus: 0)
+-    audioEngine?.stop()
+-    audioEngine = nil
+-    converter = nil
++    endCapture()
+     isStreaming = false
+     startTimestamp = nil
+     emitStatus()
 diff --git a/ios/AudioUtils.swift b/ios/AudioUtils.swift
 index 41f63da33bd9acf0926944605fc9dfcc4721dd88..048a8f529ea6ba6e0653c8399e52d4f49222efdd 100644
 --- a/ios/AudioUtils.swift

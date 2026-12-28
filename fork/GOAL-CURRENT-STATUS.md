@@ -240,6 +240,10 @@ patch, a PR, a sync, a decision, a finding.
       and phone) and M4A uploads came out as noise or `invalid_audio`; it now follows the upload's
       encoding. The phone keeps its finished Ogg recording for upstream's new Retry
       (`apps/mobile/src/storefront/voice/liveVoice.ts`). F2.
+  63. `fix(mobile):` dictation on the iPhone starts without waiting (2026-12-28): `AudioStream.start` in
+      `patches/expo-audio@58.0.12.patch` keeps the audio session the app just opened, and the live
+      recorder asks for no Bluetooth microphone (`recordsLiveVoice` in `liveVoiceRecorder.ts`, a few
+      lines in `VoiceInputProvider.tsx`). See "Slow start of a dictation" under F2. F2.
 - **Run the guards** after every rebase: `node fork/scripts/check-telemetry.mjs` and
   `node fork/scripts/check-push-port.mjs` (upstream changed relay code that F5 copied). The Linux build runs
   it on the source, runs `fork/scripts/check-build.sh`, and checks its own archive with
@@ -627,8 +631,8 @@ leaves the host.
   the API): with a coding agent each cleanup starts a session and takes several seconds.
 - **Open:**
   - Device test of the app part (needs a TestFlight build).
-  - The live recorder follows the iOS audio route and ignores the microphone list in Settings; with
-    expo-audio's `.record` category that likely means the built-in microphone, not AirPods.
+  - The live recorder ignores the microphone list in Settings: it records with a wired microphone or
+    the iPhone's own, never with AirPods or a car's Bluetooth (patch 63 kept that on purpose).
   - The phone sends no personal dictionary and no thread-project dictionary (upstream mobile has
     neither); only the environment-wide project dictionary reaches Deepgram.
   - The phone has no "skip cleanup" button and uses the default cleanup instructions; cleanup longer
@@ -656,6 +660,17 @@ leaves the host.
   cherry-pick, worktree, …), operations words and our product names. Short words that sound like
   Dutch ones (tag/dag, diff/dief) are left out on purpose: a keyterm can also pull a Dutch word
   the wrong way. Web's own words come first within the 50-term limit.
+- **Slow start of a dictation** (patch 63, 2026-12-28): Wouter waited seconds between the tap and
+  "recording". Measured from the host's traces over 17 dictations with TestFlight `202612261847`: the
+  audio began 2.5 s after the app's status request (median; 1.2 to 4.3 s), while the speech socket
+  was usually open within 0.1 to 1.3 s, so the wait was in opening the microphone. Cause, from the
+  code: the app opened a mixing session with Bluetooth, then `AudioStream.start` replaced it with
+  `.record` without mixing and activated it again; upstream measured about 800 ms for one such
+  activation (`#55774`). The split per step was not measured on the phone. Now the session is
+  opened once. The capture also restarts when a headset connects or leaves, and other apps' music
+  plays on while dictating. Open: the same measurement with the new build. Script and
+  baseline: `~/.local/share/storefront-code/evidence/F2-start/` (run `voice_spans.py`, then
+  `voice_calc.py`, on the same day: the traces rotate within hours).
 - **iOS dictation to compare** (patch 49, 2026-11-30; **dropped 2026-12-01**): tried `DictationTranscriber`
   (`nl-BE`, iOS 26+) in TestFlight `202611300822` beside Deepgram; it was not a success, so the
   native module and mobile code were removed again (Deepgram suffices). Keep dropping both the
