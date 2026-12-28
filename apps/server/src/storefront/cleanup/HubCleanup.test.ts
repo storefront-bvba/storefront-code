@@ -96,19 +96,25 @@ const hubCleanup = Effect.fn("test.hubCleanup")(function* (
   return Context.get(services, SpeechPostProcessing);
 });
 
-it.live("asks the configured model directly, thinking off and low effort", () =>
+it.live("asks the configured model directly, at low effort and for a JSON reply", () =>
   Effect.gen(function* () {
     const seen: Seen = {};
-    const cleanup = yield* hubCleanup({ STOREFRONT_CLEANUP_MODEL: "claude-sonnet-5-5" }, seen);
+    const cleanup = yield* hubCleanup({ STOREFRONT_CLEANUP_MODEL: "claude-sonnet-5-6" }, seen);
     expect(yield* cleanup.process(request)).toEqual({ text: "Check de README op productie." });
 
     expect(seen.path).toBe("/v1/messages");
     expect(seen.authorization).toBe(`Bearer ${TOKEN}`);
     expect(seen.body).toMatchObject({
-      model: "claude-sonnet-5-5",
-      thinking: { type: "between_tools" },
-      output_config: { effort: "low" },
+      model: "claude-sonnet-5-6",
+      output_config: {
+        effort: "low",
+        format: {
+          type: "json_schema",
+          schema: { required: ["transcription"], additionalProperties: false },
+        },
+      },
     });
+    expect(seen.body).not.toHaveProperty("thinking");
     const prompt = (seen.body!.messages as Array<{ content: string }>)[0]!.content;
     expect(prompt).toContain(DEFAULT_SPEECH_POST_PROCESSING_PROMPT);
     expect(prompt).toContain(HubCleanup.FLEMISH_HINT);
@@ -241,4 +247,5 @@ it("turns thinking off the way each model accepts", () => {
   expect(HubCleanup.thinkingOff("claude-sonnet-5-5")).toEqual({ type: "between_tools" });
   expect(HubCleanup.thinkingOff("claude-haiku-5-5")).toEqual({ type: "disabled" });
   expect(HubCleanup.thinkingOff("claude-opus-5-5")).toBeUndefined();
+  expect(HubCleanup.thinkingOff("claude-sonnet-5-6")).toBeUndefined();
 });

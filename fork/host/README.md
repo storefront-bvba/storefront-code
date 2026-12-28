@@ -34,8 +34,8 @@ The server reads it only when it starts, so it applies at the next restart: the 
 - `T3CODE_HOSTED_APP_URL=https://<host>.<tailnet>.ts.net`: thread links for MCP clients (the ERP)
   point at our own web app instead of `app.t3.codes`. It also moves the pages a new T3 Connect
   sign-in uses; the existing link keeps working.
-- `STOREFRONT_CLEANUP_MODEL=claude-sonnet-5-5`: voice cleanup calls that model through the Messages
-  API at `ANTHROPIC_BASE_URL` (with `ANTHROPIC_AUTH_TOKEN`), thinking off, in under a second.
+- `STOREFRONT_CLEANUP_MODEL=claude-sonnet-5-6`: voice cleanup calls that model through the Messages
+  API at `ANTHROPIC_BASE_URL` (with `ANTHROPIC_AUTH_TOKEN`), at low effort, in about a second.
   Without it, cleanup starts a Claude Code session (4 to 6 seconds).
 - `STOREFRONT_CLEANUP_LOG=/home/<user>/.t3/storefront/voice-cleanup-log.ndjson` (temporary):
   each cleanup appends its raw transcript, cleaned text, draft and duration there (mode 600), to

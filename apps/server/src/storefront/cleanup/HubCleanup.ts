@@ -1,11 +1,12 @@
 /**
  * Storefront Code: with STOREFRONT_CLEANUP_MODEL set, transcript cleanup asks that model directly
- * through the Messages API at ANTHROPIC_BASE_URL (our CLIProxyAPI hub) with thinking off, instead
- * of starting a Claude Code session: under a second instead of four to six.
+ * through the Messages API at ANTHROPIC_BASE_URL (our CLIProxyAPI hub) with as little thinking as
+ * it accepts, instead of starting a Claude Code session: about a second instead of four to six.
  */
 import { TextGenerationError } from "@t3tools/contracts/git";
 import { DEFAULT_SPEECH_POST_PROCESSING_PROMPT } from "@t3tools/contracts/speech";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
+import { toJsonSchemaObject } from "@t3tools/provider-core/server/textGenerationUtils";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -31,13 +32,20 @@ const CleanupConfig = Config.all({
 
 export const FLEMISH_HINT = `The speaker usually talks Flemish (Dutch, nl-BE) with English IT terms mixed in. Keep each word in the language it was spoken in. Dutch self-corrections follow the same rule: "op de staging server, nee ik bedoel op de productieserver" becomes "op de productieserver"; "dinsdag, of nee, woensdag" becomes "woensdag". Drop Dutch fillers such as "euh", "ehm" and "allez" when they add nothing. Fix English IT terms the recognizer heard as Dutch words, such as "de beeld" for "de build".`;
 
-// Sonnet 5.5 turns thinking off with between_tools and rejects disabled; Opus 5.5 and Fable cannot.
+// Sonnet 5.5 turns thinking off with between_tools and rejects disabled. The 5.6 models, Opus 5.5
+// and Fable reject both: low effort is all that keeps their thinking short.
 export const thinkingOff = (model: string) =>
   model.startsWith("claude-sonnet-5-5")
     ? { type: "between_tools" }
-    : /^claude-(opus-5-5|fable|mythos)/.test(model)
+    : /^claude-(opus-5-[56]|sonnet-5-6|fable|mythos)/.test(model)
       ? undefined
       : { type: "disabled" };
+
+// The shared prompt leaves the reply format to the caller; unasked, a model answers in plain text.
+const REPLY_FORMAT = {
+  type: "json_schema",
+  schema: toJsonSchemaObject(TextGenerationOperations.TranscriptionPostProcessingOutput),
+};
 
 const MessagesResponse = Schema.Struct({
   stop_reason: Schema.NullOr(Schema.String),
@@ -90,7 +98,7 @@ const make = Effect.gen(function* () {
             model,
             max_tokens: 8192,
             ...(thinking ? { thinking } : {}),
-            output_config: { effort: "low" },
+            output_config: { effort: "low", format: REPLY_FORMAT },
             messages: [{ role: "user", content: prompt }],
           }),
         );

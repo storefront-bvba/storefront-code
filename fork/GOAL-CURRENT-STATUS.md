@@ -245,6 +245,12 @@ patch, a PR, a sync, a decision, a finding.
       recorder asks for no Bluetooth microphone (`recordsLiveVoice` in `liveVoiceRecorder.ts`, a few
       lines in `VoiceInputProvider.tsx`). See "Slow start of a dictation" under F2. TestFlight
       `202612281515`. F2.
+  64. `fix(server):` voice cleanup works again, now with Sonnet 5.6 (2026-12-28). Since the v0.1.18
+      rebase every cleanup failed (18 of 18; 25 of 25 worked before) and the raw transcript went in:
+      upstream moved "reply in JSON" out of the shared cleanup prompt, and `HubCleanup.ts` did not
+      ask for it. It now has the API enforce the format. Sonnet 5.6 cannot turn thinking off, so it
+      runs at low effort: median 1.0 s, slowest 3.7 s on the 18 failed dictations (Sonnet 5.5:
+      1.7 s and 3.3 s). F2.
 - **Run the guards** after every rebase: `node fork/scripts/check-telemetry.mjs` and
   `node fork/scripts/check-push-port.mjs` (upstream changed relay code that F5 copied). The Linux build runs
   it on the source, runs `fork/scripts/check-build.sh`, and checks its own archive with
