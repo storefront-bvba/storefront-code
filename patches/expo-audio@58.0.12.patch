@@ -401,7 +401,7 @@ index 0d63c9b949cfae7a101902fc3bb70fcf46094f68..a312b8fcdaf728220db3d6c04d92fd78
       * Replaces the current audio source with a new one.
       */
 diff --git a/ios/AudioModule.swift b/ios/AudioModule.swift
-index 6d26c72148005a36361168310dca6ebdeead8d85..b26c1e5fad8b905336bf23193b57e2ede3c4a795 100644
+index 6d26c72148005a36361168310dca6ebdeead8d85..077eda3fe2aad844073933898c60b29797006e86 100644
 --- a/ios/AudioModule.swift
 +++ b/ios/AudioModule.swift
 @@ -6,6 +6,7 @@ public class AudioModule: Module {
@@ -474,7 +474,7 @@ index 6d26c72148005a36361168310dca6ebdeead8d85..b26c1e5fad8b905336bf23193b57e2ed
          self.recordSessionActive(true)
        }
  
-@@ -895,11 +910,15 @@ public class AudioModule: Module {
+@@ -895,21 +910,63 @@ public class AudioModule: Module {
          if !mode.shouldRouteThroughEarpiece {
            categoryOptions.insert(.defaultToSpeaker)
          }
@@ -482,6 +482,10 @@ index 6d26c72148005a36361168310dca6ebdeead8d85..b26c1e5fad8b905336bf23193b57e2ed
  #if compiler(>=6.2) // Xcode 26
 -        categoryOptions.insert(.allowBluetoothHFP)
 +          categoryOptions.insert(.allowBluetoothHFP)
++          // Full-bandwidth sound from AirPods that support it; HFP stays the fallback.
++          if #available(iOS 26.0, *) {
++            categoryOptions.insert(.bluetoothHighQualityRecording)
++          }
  #else
 -        categoryOptions.insert(.allowBluetooth)
 +          categoryOptions.insert(.allowBluetooth)
@@ -492,17 +496,52 @@ index 6d26c72148005a36361168310dca6ebdeead8d85..b26c1e5fad8b905336bf23193b57e2ed
        }
  #endif
  
-@@ -909,7 +928,8 @@ public class AudioModule: Module {
++      // Music from a speaker would end up in the recording: interrupt it, and mix with headphones only.
++      if category == .playAndRecord, categoryOptions.contains(.mixWithOthers), playsOthersAloud(session) {
++        categoryOptions.remove(.mixWithOthers)
++      }
++
+       sessionOptions = categoryOptions
+     }
+ 
      if sessionOptions.isEmpty {
        try session.setCategory(category, mode: .default)
      } else {
 -      try session.setCategory(category, options: sessionOptions)
 +      // Without a mode, the one an earlier video or stream set stays.
-+      try session.setCategory(category, mode: .default, options: sessionOptions)
++      do {
++        try session.setCategory(category, mode: .default, options: sessionOptions)
++      } catch {
++        guard #available(iOS 26.0, *), sessionOptions.remove(.bluetoothHighQualityRecording) != nil else {
++          throw error
++        }
++        try session.setCategory(category, mode: .default, options: sessionOptions)
++      }
++    }
++  }
++
++  // iOS does not tell a Bluetooth speaker from headphones, but headphones nearly always have a microphone.
++  private func playsOthersAloud(_ session: AVAudioSession) -> Bool {
++    guard session.isOtherAudioPlaying else { return false }
++    let outputs = session.currentRoute.outputs
++    // Bluetooth microphones are only listed for a category that allows them.
++    try? session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .allowBluetoothHFP])
++    let microphones = (session.availableInputs ?? []).filter { $0.portType != .builtInMic }
++    return outputs.contains { output in
++      switch output.portType {
++      case .headphones, .usbAudio, .builtInReceiver:
++        return false
++      case .bluetoothA2DP, .bluetoothHFP, .bluetoothLE:
++        // One device's ports share its address: "AA:BB:CC:DD:EE:FF-tacl" plays, "…-tsco" records.
++        return !output.portName.localizedCaseInsensitiveContains("AirPods")
++          && !microphones.contains { $0.uid.hasPrefix(output.uid.prefix(17)) }
++      default:
++        return true
++      }
      }
    }
  
-@@ -960,6 +980,7 @@ public class AudioModule: Module {
+@@ -960,6 +1017,7 @@ public class AudioModule: Module {
      sessionQueue.asyncAfter(deadline: .now() + .milliseconds(100)) { [weak self] in
        guard let self,
          self.sessionIsActive,

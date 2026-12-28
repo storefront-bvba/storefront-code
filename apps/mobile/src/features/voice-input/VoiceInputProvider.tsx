@@ -22,10 +22,7 @@ import { getLocalVoiceTranscriber } from "../../native/voiceTranscription";
 import { createVoiceRecorder } from "../../native/voiceRecorder";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { getNativeShowcaseScene } from "../showcase/nativeShowcaseScene";
-import {
-  createLiveVoiceRecorder,
-  recordsLiveVoice,
-} from "../../storefront/voice/liveVoiceRecorder";
+import { createLiveVoiceRecorder } from "../../storefront/voice/liveVoiceRecorder";
 import { environmentTranscriptCleanup } from "../../storefront/voice/transcriptCleanup";
 import { keepsRecordingOnRouteChange } from "../../storefront/voice/wakingVoice";
 import {
@@ -143,12 +140,11 @@ export const voiceInputAtom = Atom.make((get) => {
   const permission = createVoiceRecordingPermission(() => {
     void session.controller.appMovedToBackground();
   });
-  const recordingDestination = () =>
-    session.getSnapshot().rawAudio || registry.get(voiceRouteAtom) !== null
-      ? "environment"
-      : "local";
   const recorder = createLazyVoiceRecorder({
-    getDestination: recordingDestination,
+    getDestination: () =>
+      session.getSnapshot().rawAudio || registry.get(voiceRouteAtom) !== null
+        ? "environment"
+        : "local",
     create: (destination) =>
       destination === "local"
         ? createVoiceRecorder(VOICE_RECORDING_OPTIONS)
@@ -205,11 +201,9 @@ export const voiceInputAtom = Atom.make((get) => {
           : null;
         const builtInMicFirst =
           Platform.OS === "ios" && recordingMicrophoneOrder?.[0]?.kind === "builtIn";
-        // The live recorder has no input picker, and the switch to a headset's microphone is slow.
-        const live = recordingDestination() === "environment" && recordsLiveVoice();
         // iOS doNotMix adds ~800 ms to AVAudioSession.setActive(true) even when idle.
         await activateAudioSession(token, {
-          allowBluetoothRecording: !builtInMicFirst && !live,
+          allowBluetoothRecording: !builtInMicFirst,
           mixWithOthers: Platform.OS === "ios",
         });
       } catch (error) {

@@ -18,15 +18,12 @@ void import("./opusEncoder")
 const SAMPLE_RATE = 16_000;
 const SILENCE_DB = -160;
 
-/** False where AudioStream is missing (an older dev client) or not yet tried (Android). */
-export const recordsLiveVoice = () =>
-  Platform.OS === "ios" && typeof AudioModule.AudioStream === "function";
-
+/** Null where AudioStream is missing (an older dev client) or not yet tried (Android). */
 export function createLiveVoiceRecorder(): NativeVoiceRecorder<
   RecordingStatus,
   RecorderState
 > | null {
-  if (!recordsLiveVoice()) return null;
+  if (Platform.OS !== "ios" || typeof AudioModule.AudioStream !== "function") return null;
   const stream = new AudioModule.AudioStream({
     sampleRate: SAMPLE_RATE,
     channels: 1,

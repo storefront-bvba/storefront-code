@@ -240,11 +240,10 @@ patch, a PR, a sync, a decision, a finding.
       and phone) and M4A uploads came out as noise or `invalid_audio`; it now follows the upload's
       encoding. The phone keeps its finished Ogg recording for upstream's new Retry
       (`apps/mobile/src/storefront/voice/liveVoice.ts`). F2.
-  63. `fix(mobile):` dictation on the iPhone starts without waiting (2026-12-28): `AudioStream.start` in
-      `patches/expo-audio@58.0.12.patch` keeps the audio session the app just opened, and the live
-      recorder asks for no Bluetooth microphone (`recordsLiveVoice` in `liveVoiceRecorder.ts`, a few
-      lines in `VoiceInputProvider.tsx`). See "Slow start of a dictation" under F2. TestFlight
-      `202612281515`. F2.
+  63. `fix(mobile):` dictation on the iPhone starts without waiting (2026-12-28), all in the iOS part of
+      `patches/expo-audio@58.0.12.patch`: `AudioStream.start` keeps the audio session the app just
+      opened, AirPods record at full quality, and music from a speaker pauses. See "Slow start of a
+      dictation" under F2. F2.
   64. `fix(server):` voice cleanup works again, now with Sonnet 5.6 (2026-12-28). Since the v0.1.18
       rebase every cleanup failed (18 of 18; 25 of 25 worked before) and the raw transcript went in:
       upstream moved "reply in JSON" out of the shared cleanup prompt, and `HubCleanup.ts` did not
@@ -638,8 +637,8 @@ leaves the host.
   the API): with a coding agent each cleanup starts a session and takes several seconds.
 - **Open:**
   - Device test of the app part (needs a TestFlight build).
-  - The live recorder ignores the microphone list in Settings: it records with a wired microphone or
-    the iPhone's own, never with AirPods or a car's Bluetooth (patch 63 kept that on purpose).
+  - The live recorder follows the iOS audio route (AirPods when connected). Of the microphone list in
+    Settings it only honours the iPhone's own microphone in first place, which turns Bluetooth off.
   - The phone sends no personal dictionary and no thread-project dictionary (upstream mobile has
     neither); only the environment-wide project dictionary reaches Deepgram.
   - The phone has no "skip cleanup" button and uses the default cleanup instructions; cleanup longer
@@ -673,13 +672,19 @@ leaves the host.
   was usually open within 0.1 to 1.3 s, so the wait was in opening the microphone. Cause, from the
   code: the app opened a mixing session with Bluetooth, then `AudioStream.start` replaced it with
   `.record` without mixing and activated it again; upstream measured about 800 ms for one such
-  activation (`#55774`). The split per step was not measured on the phone. Now the session is
-  opened once. The capture also restarts when a headset connects or leaves, and other apps' music
-  plays on while dictating. Built as TestFlight `202612281515`, compiled and unit-tested but not yet
-  tried with a real microphone (the simulator on the MacBook gets none). Open: dictate with that
-  build and measure again. Script and
-  baseline: `~/.local/share/storefront-code/evidence/F2-start/` (run `voice_spans.py`, then
-  `voice_calc.py`, on the same day: the traces rotate within hours).
+  activation (`#55774`). The split per step was not measured on the phone. Now the session is opened once. The capture
+  also restarts when a headset connects or leaves.
+  - Wouter, 2026-12-28: rather the AirPods' microphone. Before, the replaced session always recorded
+    with the iPhone's; the first build of this patch (`202612281515`) still did. Now AirPods record,
+    with `bluetoothHighQualityRecording` (iOS 26) where they support it, else as a headset (HFP).
+  - Wouter, 2026-12-28: music may play on in headphones, not from a speaker. `playsOthersAloud`
+    interrupts other audio then; it resumes afterwards. iOS does not tell a Bluetooth speaker from
+    headphones, so a Bluetooth device with a microphone counts as headphones: a speaker or car with
+    one keeps playing. The interruption costs the slower activation, only while music plays aloud.
+  - Not yet tried with a real microphone (the simulator on the MacBook gets none). Open: dictate with
+    the new build, with and without AirPods, and measure again. Script and
+    baseline: `~/.local/share/storefront-code/evidence/F2-start/` (run `voice_spans.py`, then
+    `voice_calc.py`, on the same day: the traces rotate within hours).
 - **iOS dictation to compare** (patch 49, 2026-11-30; **dropped 2026-12-01**): tried `DictationTranscriber`
   (`nl-BE`, iOS 26+) in TestFlight `202611300822` beside Deepgram; it was not a success, so the
   native module and mobile code were removed again (Deepgram suffices). Keep dropping both the
